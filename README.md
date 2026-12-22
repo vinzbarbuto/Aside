@@ -27,8 +27,11 @@ your memos are not touched.
     scripts/dmg.sh        # creates dist/Aside-<version>.dmg, to share
     scripts/test.sh       # tests: model, storage, editor, windows, widget, translations
 
-Xcode is required, selected with `xcode-select`: it generates the App Intents metadata for the widget's
-buttons. To sign with a certificate: `SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh`. To try the app
+Built and tested with Xcode 27.3 on macOS 27.3. Xcode is required, selected with `xcode-select`: it generates the App
+Intents metadata for the widget's buttons. You can also open the folder in Xcode as a Swift package to edit the code and run
+the tests; use `scripts/build.sh` to assemble the app with its widget.
+
+To sign with a certificate: `SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh`. To try the app
 without touching your own memos: `open --env ASIDE_HOME=/path/to/test dist/Aside.app`.
 
 ## Architecture
@@ -73,7 +76,8 @@ Unreadable files go to `Damaged` and are never deleted. The trash keeps memos fo
   widget would not load. So the memo to show is chosen in Settings, per widget size, or with the arrow in the widget.
 - **Without an Apple certificate** the signature is local: on other Macs the first launch must be
   allowed by hand (see Install). Avoiding it requires notarization.
-- **Tests without Xcode**: SwiftUI 27 uses macros missing from the Command Line Tools, so `scripts/env.sh` picks the 26 SDK.
+- **The Command Line Tools alone** can run the tests but not build the app. SwiftUI 27 uses macros that ship only with Xcode,
+  so in that case `scripts/env.sh` picks the 26 SDK.
 
 ## Shortcuts
 
