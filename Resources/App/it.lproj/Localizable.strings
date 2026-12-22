@@ -1,12 +1,12 @@
 /* Italian. Keys are the English text used in the code. */
 "Create your first memo" = "Crea il primo memo";
-"About Foglio" = "Informazioni su Foglio";
+"About Aside" = "Informazioni su Aside";
 "Settings…" = "Impostazioni…";
 "Settings" = "Impostazioni";
-"Hide Foglio" = "Nascondi Foglio";
+"Hide Aside" = "Nascondi Aside";
 "Hide Others" = "Nascondi altre";
 "Show All" = "Mostra tutte";
-"Quit Foglio" = "Esci da Foglio";
+"Quit Aside" = "Esci da Aside";
 "New Memo" = "Nuovo memo";
 "Library" = "Libreria";
 "Duplicate Memo" = "Duplica memo";
@@ -73,7 +73,7 @@
 "Global shortcuts" = "Scorciatoie globali";
 "⌃⌥N creates a memo, ⌃⌥M opens the list, from any app" = "⌃⌥N crea un memo, ⌃⌥M apre l'elenco, da qualsiasi app";
 "Show in Dock" = "Mostra nel Dock";
-"When off, Foglio stays only in the menu bar" = "Se disattivato, Foglio resta solo nella barra dei menu";
+"When off, Aside stays only in the menu bar" = "Se disattivato, Aside resta solo nella barra dei menu";
 "Open at login" = "Apri al login";
 "Couldn't save, retrying…" = "Salvataggio non riuscito, riprovo…";
 "Stop Keeping on Top" = "Non tenere più in primo piano";
@@ -114,14 +114,14 @@
 "now" = "ora";
 "Couldn't read your memos" = "Impossibile leggere i memo";
 "Some changes weren't saved" = "Alcune modifiche non sono state salvate";
-"Stay in Foglio" = "Resta in Foglio";
+"Stay in Aside" = "Resta in Aside";
 "Quit Anyway" = "Esci comunque";
 "Some memos weren't opened" = "Alcuni memo non sono stati aperti";
 "Unreadable files: %lld. Damaged ones are kept in the “Damaged” folder." = "%lld file non leggibili. Quelli danneggiati sono conservati nella cartella «Danneggiati».";
-"Files created by a newer version of Foglio, left untouched: %lld." = "%lld file creati da una versione più recente di Foglio, lasciati intatti.";
+"Files created by a newer version of Aside, left untouched: %lld." = "%lld file creati da una versione più recente di Aside, lasciati intatti.";
 "OK" = "OK";
 "Show in Finder" = "Mostra nel Finder";
-"Welcome to Foglio" = "Benvenuto in Foglio";
+"Welcome to Aside" = "Benvenuto in Aside";
 "Write, tick, forget the rest: it saves itself." = "Scrivi, spunta, dimentica il resto: si salva da solo.";
 "Click the circle to complete a task" = "Clicca il cerchio per completare";
 "Type [] and a space for a new task" = "Scrivi [] e uno spazio per una nuova attività";

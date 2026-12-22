@@ -1,8 +1,8 @@
-<img src="docs/icon.png" width="96" alt="Foglio icon">
+<img src="docs/icon.png" width="96" alt="Aside icon">
 
-# Foglio
+# Aside
 
-Memos and to-do lists always at hand, for macOS 15 and later (Apple Silicon). In English and Italian.
+Notes and to-dos, kept to one side. For macOS 15 and later (Apple Silicon). In English and Italian.
 
 - Light, resizable windows that can stay on top of everything else
 - Rich text, lists and checklists; completed tasks can be hidden, removed and restored
@@ -14,31 +14,31 @@ Memos and to-do lists always at hand, for macOS 15 and later (Apple Silicon). In
 
 For macOS 15 or later, on a Mac with an Apple chip.
 
-1. Download the DMG from the [latest release](https://github.com/vinzbarbuto/Foglio/releases/latest), open it and drag Foglio to Applications.
-2. Open Foglio. macOS blocks it, because the app is not notarized by Apple: close the message.
-3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway** next to Foglio, then confirm.
+1. Download the DMG from the [latest release](https://github.com/vinzbarbuto/Aside/releases/latest), open it and drag Aside to Applications.
+2. Open Aside. macOS blocks it, because the app is not notarized by Apple: close the message.
+3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway** next to Aside, then confirm.
 
-Steps 2 and 3 are needed once for each version you download. To update, quit Foglio and replace it with the new version:
+Steps 2 and 3 are needed once for each version you download. To update, quit Aside and replace it with the new version:
 your memos are not touched.
 
 ## Build
 
-    scripts/build.sh      # creates dist/Foglio.app, widget included
-    scripts/dmg.sh        # creates dist/Foglio-<version>.dmg, to share
+    scripts/build.sh      # creates dist/Aside.app, widget included
+    scripts/dmg.sh        # creates dist/Aside-<version>.dmg, to share
     scripts/test.sh       # tests: model, storage, editor, windows, widget, translations
 
 Xcode is required, selected with `xcode-select`: it generates the App Intents metadata for the widget's
 buttons. To sign with a certificate: `SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh`. To try the app
-without touching your own memos: `open --env FOGLIO_HOME=/path/to/test dist/Foglio.app`.
+without touching your own memos: `open --env ASIDE_HOME=/path/to/test dist/Aside.app`.
 
 ## Architecture
 
 | Module | Contents |
 |---|---|
-| `FoglioCore` | Block-based memos, pure list operations, Markdown, storage. No UI |
-| `FoglioKit` | Store, editor (AppKit), windows (AppKit), views (SwiftUI), menus and shortcuts |
-| `Foglio` | Entry point |
-| `FoglioWidget` | WidgetKit extension: reads memos and records ticks |
+| `AsideCore` | Block-based memos, pure list operations, Markdown, storage. No UI |
+| `AsideKit` | Store, editor (AppKit), windows (AppKit), views (SwiftUI), menus and shortcuts |
+| `Aside` | Entry point |
+| `AsideWidget` | WidgetKit extension: reads memos and records ticks |
 
 - **Windows and text in AppKit, controls in SwiftUI.** Window level, Spaces and dragging need `NSWindow`; interactive
   checkboxes, animated strikethrough and collapsible lines need `NSTextView` with TextKit 1.
@@ -60,7 +60,10 @@ The keys are the English text in the code, wrapped in `tr("…")`; translations 
 
 ## Data
 
-`~/Library/Application Support/Foglio/Memos`, one JSON file per memo, written atomically within about half a second.
+Up to version 1.0 the app was called Foglio. At its first launch Aside copies Foglio's memos and preferences; the old folder
+is left untouched. Widgets must be added again.
+
+`~/Library/Application Support/Aside/Memos`, one JSON file per memo, written atomically within about half a second.
 Unreadable files go to `Damaged` and are never deleted. The trash keeps memos for 30 days.
 
 ## macOS limits

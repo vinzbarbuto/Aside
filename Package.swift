@@ -2,24 +2,24 @@
 import PackageDescription
 
 let package = Package(
-    name: "Foglio",
+    name: "Aside",
     platforms: [.macOS(.v15)],
     targets: [
         // Model, storage and document operations. No UI dependencies.
-        .target(name: "FoglioCore"),
+        .target(name: "AsideCore"),
         // Editor, windows and views.
-        .target(name: "FoglioKit", dependencies: ["FoglioCore"]),
+        .target(name: "AsideKit", dependencies: ["AsideCore"]),
         // App entry point.
-        .executableTarget(name: "Foglio", dependencies: ["FoglioKit"]),
+        .executableTarget(name: "Aside", dependencies: ["AsideKit"]),
         // WidgetKit extension: scripts/build.sh packages it as an .appex.
         .executableTarget(
-            name: "FoglioWidget",
-            dependencies: ["FoglioCore"],
+            name: "AsideWidget",
+            dependencies: ["AsideCore"],
             swiftSettings: [.unsafeFlags(["-application-extension"])],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]
         ),
-        .testTarget(name: "FoglioCoreTests", dependencies: ["FoglioCore"]),
-        .testTarget(name: "FoglioKitTests", dependencies: ["FoglioKit"]),
+        .testTarget(name: "AsideCoreTests", dependencies: ["AsideCore"]),
+        .testTarget(name: "AsideKitTests", dependencies: ["AsideKit"]),
     ],
     swiftLanguageModes: [.v5]
 )

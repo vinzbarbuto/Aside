@@ -4,7 +4,7 @@
 	<key>com.apple.security.app-sandbox</key><true/>
 	<!-- Memos are read-only; the widget only writes ticks, in the Widget subfolder. With a developer account this could become an App Group. -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
-	<array><string>/Library/Application Support/Foglio/</string></array>
+	<array><string>/Library/Application Support/Aside/</string></array>
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
-	<array><string>/Library/Application Support/Foglio/Widget/</string></array>
+	<array><string>/Library/Application Support/Aside/Widget/</string></array>
 </dict></plist>
