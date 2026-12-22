@@ -12,16 +12,19 @@ Memos and to-do lists always at hand, for macOS 15 and later (Apple Silicon). In
 
 ## Install
 
-There is no ready-made download yet: the app is built from source.
+For macOS 15 or later, on a Mac with an Apple chip.
 
-    scripts/build.sh
-    ditto dist/Foglio.app /Applications/Foglio.app
+1. Download the DMG from the [latest release](https://github.com/vinzbarbuto/Foglio/releases/latest), open it and drag Foglio to Applications.
+2. Open Foglio. macOS blocks it, because the app is not notarized by Apple: close the message.
+3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway** next to Foglio, then confirm.
 
-To update, quit Foglio and repeat both commands. Your memos are not touched.
+Steps 2 and 3 are needed once for each version you download. To update, quit Foglio and replace it with the new version:
+your memos are not touched.
 
 ## Build
 
     scripts/build.sh      # creates dist/Foglio.app, widget included
+    scripts/dmg.sh        # creates dist/Foglio-<version>.dmg, to share
     scripts/test.sh       # tests: model, storage, editor, windows, widget, translations
 
 Xcode is required, selected with `xcode-select`: it generates the App Intents metadata for the widget's
@@ -65,8 +68,8 @@ Unreadable files go to `Damaged` and are never deleted. The trash keeps memos fo
 - **A widget cannot contain a text editor** or stay above other windows: writing happens in memo windows.
 - **Widget options need an Apple developer team.** With a local signature macOS never passes them to the extension, and the
   widget would not load. So the memo to show is chosen in Settings, per widget size, or with the arrow in the widget.
-- **Without an Apple certificate** the signature is local: the app works on the Mac that built it, but distributing it
-  requires notarization.
+- **Without an Apple certificate** the signature is local: on other Macs the first launch must be
+  allowed by hand (see Install). Avoiding it requires notarization.
 - **Tests without Xcode**: SwiftUI 27 uses macros missing from the Command Line Tools, so `scripts/env.sh` picks the 26 SDK.
 
 ## Shortcuts
