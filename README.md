@@ -72,3 +72,7 @@ I file illeggibili finiscono in `Danneggiati`, mai cancellati. Il cestino conser
 | ⌥⌘P, ⌥⌘M, ⌘1…⌘8 | Primo piano, riduci a barra, colore |
 
 A inizio riga: `[] ` attività, `- ` elenco, `1. ` numeri, `# ` titolo, `## ` intestazione.
+
+## Licenza
+
+[MIT](LICENSE)
