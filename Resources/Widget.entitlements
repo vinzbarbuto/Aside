@@ -2,7 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 	<key>com.apple.security.app-sandbox</key><true/>
-	<!-- Sola lettura della cartella dei memo. Con un account sviluppatore si può passare a un App Group. -->
+	<!-- Memos are read-only; the widget only writes ticks, in the Widget subfolder. With a developer account this could become an App Group. -->
 	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
 	<array><string>/Library/Application Support/Foglio/</string></array>
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+	<array><string>/Library/Application Support/Foglio/Widget/</string></array>
 </dict></plist>

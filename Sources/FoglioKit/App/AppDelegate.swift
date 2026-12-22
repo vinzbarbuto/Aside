@@ -24,24 +24,25 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         withExtendedLifetime(delegate) { app.run() }
     }
 
-    // MARK: Ciclo di vita
+    // MARK: Life cycle
 
     public func applicationWillFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(preferences.showInDock ? .regular : .accessory)
-        NSApp.mainMenu = MainMenu.build()
+        applyLanguage(preferences.language)
     }
 
     public func applicationDidFinishLaunching(_ n: Notification) {
         do { try store.load() } catch {
-            // Senza accesso ai dati è meglio fermarsi che rischiare di sovrascriverli.
+            // Without access to the data, stopping is better than risking overwriting it.
             let alert = NSAlert(error: error)
-            alert.messageText = "Impossibile leggere i memo"
+            alert.messageText = tr("Couldn't read your memos")
             alert.runModal()
             return NSApp.terminate(nil)
         }
         setUpStatusItem()
         observePreferences()
         if store.memos.isEmpty && store.loadIssues.damaged.isEmpty && store.loadIssues.newer.isEmpty { createWelcome() }
+        store.watchWidget()
         windows.restore()
         ready = true
         if pendingURLs.isEmpty { if !windows.hasWindows { showLibrary(nil) } } else { pendingURLs.forEach(handle) }
@@ -53,10 +54,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard ready, !store.flush() else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "Alcune modifiche non sono state salvate"
+        alert.messageText = tr("Some changes weren't saved")
         alert.informativeText = store.saveError ?? ""
-        alert.addButton(withTitle: "Resta in Foglio")
-        alert.addButton(withTitle: "Esci comunque")
+        alert.addButton(withTitle: tr("Stay in Foglio"))
+        alert.addButton(withTitle: tr("Quit Anyway"))
         return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
     }
 
@@ -71,8 +72,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
 
     public func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Nuovo memo", action: #selector(newMemo), keyEquivalent: "")
-        menu.addItem(withTitle: "Libreria", action: #selector(showLibrary), keyEquivalent: "")
+        menu.addItem(withTitle: tr("New Memo"), action: #selector(newMemo), keyEquivalent: "")
+        menu.addItem(withTitle: tr("Library"), action: #selector(showLibrary), keyEquivalent: "")
         return menu
     }
 
@@ -80,34 +81,34 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         let issues = store.loadIssues
         guard !issues.damaged.isEmpty || !issues.newer.isEmpty else { return }
         let alert = NSAlert()
-        alert.messageText = "Alcuni memo non sono stati aperti"
+        alert.messageText = tr("Some memos weren't opened")
         var lines: [String] = []
-        if !issues.damaged.isEmpty { lines.append("\(issues.damaged.count) file non leggibili. Quelli danneggiati sono conservati nella cartella «Danneggiati».") }
-        if !issues.newer.isEmpty { lines.append("\(issues.newer.count) file creati da una versione più recente di Foglio, lasciati intatti.") }
+        if !issues.damaged.isEmpty { lines.append(tr("Unreadable files: \(issues.damaged.count). Damaged ones are kept in the “Damaged” folder.")) }
+        if !issues.newer.isEmpty { lines.append(tr("Files created by a newer version of Foglio, left untouched: \(issues.newer.count).")) }
         alert.informativeText = lines.joined(separator: "\n")
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Mostra nel Finder")
+        alert.addButton(withTitle: tr("OK"))
+        alert.addButton(withTitle: tr("Show in Finder"))
         if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(MemoStorage.defaultRoot) }
     }
 
     private func createWelcome() {
         let memo = store.create(color: .sand, blocks: [
-            Block(.title, "Benvenuto in Foglio"),
-            Block(.body, "Scrivi, spunta, dimentica il resto: si salva da solo."),
-            Block(.todo, "Clicca il cerchio per completare", done: true),
-            Block(.todo, "Scrivi [] e uno spazio per una nuova attività"),
-            Block(.todo, "Premi la puntina per restare in primo piano"),
-            Block(.todo, "Doppio clic in alto per ridurre a barra"),
+            Block(.title, tr("Welcome to Foglio")),
+            Block(.body, tr("Write, tick, forget the rest: it saves itself.")),
+            Block(.todo, tr("Click the circle to complete a task"), done: true),
+            Block(.todo, tr("Type [] and a space for a new task")),
+            Block(.todo, tr("Press the pin to stay on top")),
+            Block(.todo, tr("Double-click the top to collapse to a bar")),
         ])
         store.update(memo.id, touch: false) { $0.window.isOpen = true }
     }
 
-    // MARK: Preferenze
+    // MARK: Preferences
 
     private func observePreferences() {
         preferences.$showInDock.dropFirst().removeDuplicates().sink { show in
             NSApp.setActivationPolicy(show ? .regular : .accessory)
-            // Cambiando modalità macOS toglie il fuoco all'app.
+            // When the mode changes, macOS takes focus away from the app.
             DispatchQueue.main.async { NSApp.activate() }
         }.store(in: &subscriptions)
         preferences.$hotKeys.removeDuplicates().sink { [weak self] on in
@@ -117,12 +118,24 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
                 (kVK_ANSI_M, { self?.togglePopover(nil) }),
             ])
         }.store(in: &subscriptions)
+        preferences.$language.dropFirst().removeDuplicates().sink { [weak self] in self?.applyLanguage($0) }.store(in: &subscriptions)
         preferences.$appearance.sink { NSApp.appearance = $0.value }.store(in: &subscriptions)
         preferences.$baseSize.dropFirst().removeDuplicates().receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.windows.applyPreferences() }.store(in: &subscriptions)
     }
 
-    // MARK: Barra dei menu
+    /// Takes effect at once, without restarting. The widget reads the choice from the data folder.
+    private func applyLanguage(_ choice: Language?) {
+        LanguageState.shared.change(to: Preferences.resolved(choice))
+        NSApp.mainMenu = MainMenu.build()
+        library?.title = tr("Library")
+        settings?.title = tr("Settings")
+        windows.languageChanged()
+        Localization.share(choice, root: MemoStorage.defaultRoot)
+        if ready { store.scheduleWidgets() }
+    }
+
+    // MARK: Menu bar
 
     private func setUpStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -152,7 +165,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
 
     public func popoverDidClose(_ n: Notification) { popover.contentViewController = nil }
 
-    // MARK: Comandi
+    // MARK: Commands
 
     private func openMemo(_ id: UUID) {
         NSApp.activate()
@@ -175,16 +188,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         if library == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 520),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.title = "Libreria"
+            w.title = tr("Library")
             w.titlebarAppearsTransparent = true
             w.isReleasedWhenClosed = false
             w.minSize = NSSize(width: 290, height: 320)
             w.contentView = NSHostingView(rootView: LibraryView(store: store, compact: false,
                                                                 open: { [weak self] in self?.openMemo($0) },
                                                                 create: { [weak self] in self?.newMemo(nil) })
+                .followsLanguage()
                 .background { ZStack { Material(material: .sidebar); Color(nsColor: .textBackgroundColor).opacity(0.5) }.ignoresSafeArea() })
             w.center()
-            w.setFrameAutosaveName("Libreria")
+            w.setFrameAutosaveName("Library")
             library = w
         }
         store.syncEditors()
@@ -194,8 +208,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
 
     @objc func showSettings(_ sender: Any?) {
         if settings == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(preferences: preferences)))
-            w.title = "Impostazioni"
+            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(preferences: preferences, store: store)))
+            w.title = tr("Settings")
             w.styleMask = [.titled, .closable]
             w.isReleasedWhenClosed = false
             w.center()
@@ -205,7 +219,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         settings?.makeKeyAndOrderFront(nil)
     }
 
-    // MARK: Collegamenti dal widget (foglio://)
+    // MARK: Links from the widget (foglio://)
 
     public func application(_ application: NSApplication, open urls: [URL]) {
         if ready { urls.forEach(handle) } else { pendingURLs += urls }
@@ -217,10 +231,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         switch url.host {
         case "new": newMemo(nil)
         case "open": if let memo = id("memo") { openMemo(memo) } else { showLibrary(nil) }
-        case "toggle":
-            guard let memo = id("memo"), let task = id("task") else { return }
-            store.toggleTask(task, in: memo)
-            store.flush()
         default: break
         }
     }

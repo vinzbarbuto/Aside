@@ -7,7 +7,7 @@ struct FormatState: Equatable {
     var style = InlineStyle()
 }
 
-/// Collega l'editor di un memo allo store e alla barra degli strumenti.
+/// Connects a memo's editor to the store and the toolbar.
 @MainActor
 final class EditorModel: NSObject, ObservableObject, NSTextViewDelegate {
     let memoID: UUID
@@ -18,7 +18,7 @@ final class EditorModel: NSObject, ObservableObject, NSTextViewDelegate {
     private var removal: DispatchWorkItem?
 
     @Published private(set) var format = FormatState()
-    /// Attività appena rimosse, finché il messaggio con "Annulla" è visibile.
+    /// Tasks just removed, while the message with "Undo" is visible.
     @Published private(set) var justRemoved: [ArchivedTask] = []
 
     init(memoID: UUID, store: MemoStore, baseSize: CGFloat) {
@@ -54,7 +54,7 @@ final class EditorModel: NSObject, ObservableObject, NSTextViewDelegate {
         guard pendingSync != nil else { return }
         pendingSync?.invalidate()
         pendingSync = nil
-        // Gli id delle righe semplici sono provvisori: si conservano quelli già salvati se il testo è lo stesso.
+        // Ids of plain lines are temporary: keep the saved ones if the text is the same.
         var new = textView.blocks
         store.update(memoID) { memo in
             for i in new.indices where !new[i].kind.isList && i < memo.blocks.count && !memo.blocks[i].kind.isList {
@@ -71,7 +71,7 @@ final class EditorModel: NSObject, ObservableObject, NSTextViewDelegate {
 
     func textViewDidChangeSelection(_ notification: Notification) { textView.selectionChanged() }
 
-    // MARK: Attività
+    // MARK: Tasks
 
     func toggleTask(_ id: UUID) { textView.toggleTask(id: id) }
 
@@ -84,7 +84,7 @@ final class EditorModel: NSObject, ObservableObject, NSTextViewDelegate {
     func removeCompleted() {
         let gone = textView.removeCompleted()
         guard !gone.isEmpty else { return NSSound.beep() }
-        // Testo e archivio cambiano insieme: non esiste un istante in cui le attività non siano da nessuna parte.
+        // Text and archive change together: there is never a moment when the tasks are nowhere.
         pendingSync?.invalidate()
         pendingSync = nil
         let new = textView.blocks
@@ -106,7 +106,7 @@ final class EditorModel: NSObject, ObservableObject, NSTextViewDelegate {
         justRemoved = []
     }
 
-    /// `keepDone: false` le rimette tra le attività da fare.
+    /// `keepDone: false` puts them back among the tasks to do.
     func restore(_ tasks: [ArchivedTask], keepDone: Bool) {
         guard !tasks.isEmpty else { return }
         textView.replaceAll(BlockOps.restore(tasks, into: textView.blocks, keepDone: keepDone))
@@ -118,7 +118,7 @@ final class EditorModel: NSObject, ObservableObject, NSTextViewDelegate {
     func focus() { textView.window?.makeFirstResponder(textView) }
 }
 
-/// Il testo occupa sempre tutta la larghezza visibile, anche se l'editor nasce prima della finestra.
+/// The text always fills the visible width, even if the editor is created before the window.
 private final class EditorScrollView: NSScrollView {
     override func tile() {
         super.tile()

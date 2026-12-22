@@ -2,7 +2,7 @@ import FoglioCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Elenco dei memo. La stessa vista serve la finestra Libreria e il menu nella barra dei menu.
+/// The list of memos. The same view serves the Library window and the menu bar popover.
 struct LibraryView: View {
     @ObservedObject var store: MemoStore
     let compact: Bool
@@ -35,33 +35,33 @@ struct LibraryView: View {
         .onAppear { searching = true; highlighted = 0 }
         .onChange(of: query) { highlighted = 0 }
         .onChange(of: trash) { highlighted = 0; color = nil }
-        .confirmationDialog("Eliminare definitivamente \(store.trashed.count) memo?", isPresented: $confirmEmpty) {
-            Button("Svuota cestino", role: .destructive) { withAnimation { store.emptyTrash() } }
-        } message: { Text("L'operazione non può essere annullata.") }
-        .confirmationDialog("Eliminare definitivamente «\(confirmDelete?.title ?? "")»?", isPresented: Binding(
+        .confirmationDialog(tr("Permanently delete all memos in the trash? (\(store.trashed.count))"), isPresented: $confirmEmpty) {
+            Button(tr("Empty Trash"), role: .destructive) { withAnimation { store.emptyTrash() } }
+        } message: { Text(tr("This can't be undone.")) }
+        .confirmationDialog(tr("Permanently delete “\(confirmDelete?.title ?? "")”?"), isPresented: Binding(
             get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), presenting: confirmDelete) { memo in
-            Button("Elimina", role: .destructive) { withAnimation { store.deleteForever(memo.id) } }
-        } message: { _ in Text("L'operazione non può essere annullata.") }
+            Button(tr("Delete"), role: .destructive) { withAnimation { store.deleteForever(memo.id) } }
+        } message: { _ in Text(tr("This can't be undone.")) }
     }
 
     private var header: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(.tertiary)
-                TextField(trash ? "Cerca nel cestino" : "Cerca nei memo", text: $query)
+                TextField(trash ? tr("Search the trash") : tr("Search memos"), text: $query)
                     .textFieldStyle(.plain).font(.system(size: 13)).focused($searching)
                     .onSubmit { if results.indices.contains(highlighted), !trash { open(results[highlighted].id) } }
                     .onKeyPress(.downArrow) { highlighted = min(highlighted + 1, max(results.count - 1, 0)); return .handled }
                     .onKeyPress(.upArrow) { highlighted = max(highlighted - 1, 0); return .handled }
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
-                        .buttonStyle(.plain).accessibilityLabel("Cancella ricerca")
+                        .buttonStyle(.plain).accessibilityLabel(tr("Clear search"))
                 }
             }
             .padding(.horizontal, 9).frame(height: 30)
             .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.055)))
             Button(action: create) { Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .medium)) }
-                .buttonStyle(ToolButtonStyle(size: CGSize(width: 30, height: 30))).help("Nuovo memo  ⌘N").accessibilityLabel("Nuovo memo")
+                .buttonStyle(ToolButtonStyle(size: CGSize(width: 30, height: 30))).help(tr("New Memo  ⌘N")).accessibilityLabel(tr("New Memo"))
         }
         .padding(.horizontal, 12).padding(.top, compact ? 12 : 4).padding(.bottom, 8)
     }
@@ -74,7 +74,7 @@ struct LibraryView: View {
                         .padding(3).overlay(Circle().strokeBorder(c.accentColor, lineWidth: 1.5).opacity(color == c ? 1 : 0))
                         .opacity(color == nil || color == c ? 1 : 0.35).contentShape(Circle())
                 }
-                .buttonStyle(.plain).help("Solo \(c.name)").accessibilityLabel("Filtra: \(c.name)")
+                .buttonStyle(.plain).help(tr("Only \(c.name)")).accessibilityLabel(tr("Filter: \(c.name)"))
                 .accessibilityAddTraits(color == c ? .isSelected : [])
             }
             Spacer()
@@ -100,8 +100,8 @@ struct LibraryView: View {
     private var empty: some View {
         VStack(spacing: 10) {
             Image(systemName: trash ? "trash" : query.isEmpty ? "note.text" : "magnifyingglass").font(.system(size: 26, weight: .light)).foregroundStyle(.tertiary)
-            Text(!query.isEmpty ? "Nessun risultato" : trash ? "Il cestino è vuoto" : "Nessun memo").font(.system(size: 13)).foregroundStyle(.secondary)
-            if query.isEmpty, !trash { Button("Crea il primo memo", action: create).controlSize(.regular) }
+            Text(!query.isEmpty ? tr("No results") : trash ? tr("The trash is empty") : tr("No memos")).font(.system(size: 13)).foregroundStyle(.secondary)
+            if query.isEmpty, !trash { Button(tr("Create your first memo"), action: create).controlSize(.regular) }
         }
     }
 
@@ -110,7 +110,7 @@ struct LibraryView: View {
             .buttonStyle(RowButtonStyle(selected: selected))
             .contextMenu { menu(memo) }
             .opacity(dragged == memo.id ? 0.4 : 1)
-        // Si riordina solo l'elenco completo: con un filtro la posizione sarebbe ambigua.
+        // Only the full list can be reordered: with a filter the position would be ambiguous.
         if trash || !query.isEmpty || color != nil { base } else {
             base.onDrag { dragged = memo.id; return NSItemProvider(object: memo.id.uuidString as NSString) }
                 .onDrop(of: [.text], delegate: ReorderDrop(target: memo.id, dragged: $dragged, store: store))
@@ -119,34 +119,34 @@ struct LibraryView: View {
 
     @ViewBuilder private func menu(_ memo: Memo) -> some View {
         if trash {
-            Button("Ripristina") { store.untrash(memo.id) }
-            Button("Elimina definitivamente…", role: .destructive) { confirmDelete = memo }
+            Button(tr("Restore")) { store.untrash(memo.id) }
+            Button(tr("Delete Permanently…"), role: .destructive) { confirmDelete = memo }
         } else {
-            Button("Apri") { open(memo.id) }
-            Button("Duplica") { store.duplicate(memo.id) }
+            Button(tr("Open")) { open(memo.id) }
+            Button(tr("Duplicate")) { store.duplicate(memo.id) }
             Divider()
-            Button("Sposta nel cestino", role: .destructive) { NSApp.sendAction(#selector(AppDelegate.trashFromLibrary(_:)), to: nil, from: memo.id as NSUUID) }
+            Button(tr("Move to Trash"), role: .destructive) { NSApp.sendAction(#selector(AppDelegate.trashFromLibrary(_:)), to: nil, from: memo.id as NSUUID) }
         }
     }
 
     private var footer: some View {
         HStack(spacing: 4) {
             Button { withAnimation(.snappy(duration: 0.25)) { trash.toggle() } } label: {
-                Label(trash ? "Torna ai memo" : "Cestino", systemImage: trash ? "chevron.left" : "trash").font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Label(trash ? tr("Back to memos") : tr("Trash"), systemImage: trash ? "chevron.left" : "trash").font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
             Spacer()
             if trash, !store.trashed.isEmpty {
-                Button("Svuota…") { confirmEmpty = true }.buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Button(tr("Empty…")) { confirmEmpty = true }.buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(.secondary)
             } else if !trash {
                 if let showLibrary {
-                    Button(action: showLibrary) { Image(systemName: "macwindow") }.buttonStyle(ToolButtonStyle()).help("Apri la libreria").accessibilityLabel("Apri la libreria")
+                    Button(action: showLibrary) { Image(systemName: "macwindow") }.buttonStyle(ToolButtonStyle()).help(tr("Open library")).accessibilityLabel(tr("Open library"))
                 }
                 if let showSettings {
-                    Button(action: showSettings) { Image(systemName: "gearshape") }.buttonStyle(ToolButtonStyle()).help("Impostazioni").accessibilityLabel("Impostazioni")
+                    Button(action: showSettings) { Image(systemName: "gearshape") }.buttonStyle(ToolButtonStyle()).help(tr("Settings")).accessibilityLabel(tr("Settings"))
                 }
                 if showLibrary == nil {
-                    Text(store.active.count == 1 ? "1 memo" : "\(store.active.count) memo").font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                    Text(store.active.count == 1 ? tr("1 memo") : tr("\(store.active.count) memos")).font(.system(size: 11.5)).foregroundStyle(.tertiary)
                 }
             }
         }
@@ -171,10 +171,10 @@ private struct MemoRow: View {
                     Text(relativeDate(memo.deletedAt ?? memo.modifiedAt)).font(.system(size: 10.5)).foregroundStyle(.tertiary)
                 }
                 HStack(spacing: 6) {
-                    Text(memo.preview.isEmpty ? "Nessun altro testo" : memo.preview).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(memo.preview.isEmpty ? tr("No additional text") : memo.preview).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 4)
                     if inTrash {
-                        Button(action: restore) { Text("Ripristina").font(.system(size: 11, weight: .medium)).foregroundStyle(.tint) }.buttonStyle(.plain)
+                        Button(action: restore) { Text(tr("Restore")).font(.system(size: 11, weight: .medium)).foregroundStyle(.tint) }.buttonStyle(.plain)
                     } else if !memo.tasks.isEmpty {
                         let done = memo.tasks.count - memo.openTasks.count
                         ProgressRing(value: Double(done) / Double(memo.tasks.count), color: memo.color.accentColor, size: 9)

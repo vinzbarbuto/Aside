@@ -8,7 +8,7 @@ final class MemoWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
-/// Stato osservato dalla vista di una finestra.
+/// State observed by a window's view.
 @MainActor
 final class MemoWindowModel: ObservableObject {
     @Published var editor: EditorModel
@@ -16,7 +16,7 @@ final class MemoWindowModel: ObservableObject {
     @Published var isHovering = false
     @Published var isCollapsed = false
     @Published var showsArchive = false
-    /// Direzione della transizione quando si cambia memo: 1 avanti, -1 indietro.
+    /// Transition direction when switching memo: 1 forward, -1 back.
     @Published var direction: CGFloat = 1
     var memoID: UUID { editor.memoID }
     init(editor: EditorModel) { self.editor = editor }
@@ -67,7 +67,7 @@ final class MemoWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
         applyLevel()
         if memo?.window.collapsed == true { setCollapsed(true, animated: false) }
-        // Titolo per il menu Finestra, Mission Control e VoiceOver.
+        // Title for the Window menu, Mission Control and VoiceOver.
         subscription = store.$memos.sink { [weak self] memos in
             guard let self, let memo = memos.first(where: { $0.id == self.memoID }) else { return }
             if window.title != memo.title { window.title = memo.title }
@@ -83,7 +83,7 @@ final class MemoWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if focus, !model.isCollapsed { model.editor.focus() }
     }
 
-    // MARK: Stato della finestra
+    // MARK: Window state
 
     private func saveState() {
         guard !restoring, let window else { return }
@@ -132,15 +132,15 @@ final class MemoWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let id = memoID
         store.update(id, touch: false) { $0.window.isOpen = false }
         manager?.closed(self)
-        // Un memo lasciato vuoto non deve accumularsi in libreria.
+        // A memo left empty must not pile up in the library.
         if let m = store.memo(id), m.isEmpty, m.archive.isEmpty, !m.isTrashed { store.deleteForever(id) }
         store.flush()
-        // Le viste trattengono il controller finché la chiusura non è finita; poi si scioglie il ciclo.
+        // Views retain the controller until closing is over; then the cycle is broken.
         let closing = window
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { closing?.contentView = nil }
     }
 
-    // MARK: Cambio di memo nella stessa finestra
+    // MARK: Switching memo in the same window
 
     func switchTo(_ id: UUID, direction: CGFloat = 1) {
         guard id != memoID else { return }
@@ -165,7 +165,7 @@ final class MemoWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         switchTo(choices[(i + step + choices.count) % choices.count].id, direction: CGFloat(step))
     }
 
-    // MARK: Comandi
+    // MARK: Commands
 
     @objc func toggleFloating(_ sender: Any?) {
         store.update(memoID, touch: false) { $0.window.floating.toggle() }
@@ -184,11 +184,12 @@ final class MemoWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     @objc func nextMemo(_ sender: Any?) { cycle(1) }
     @objc func previousMemo(_ sender: Any?) { cycle(-1) }
 
-    /// Il memo mostrato nel widget: al massimo uno.
+    /// The memo shown in the widget by default: at most one.
     @objc func toggleInWidget(_ sender: Any?) {
         let on = memo?.inWidget != true
         for m in store.memos where m.inWidget && m.id != memoID { store.update(m.id, touch: false) { $0.inWidget = false } }
         store.update(memoID, touch: false) { $0.inWidget = on }
+        if on { store.widgetChoices.clearMemos() }   // otherwise a size with its own memo would not follow
     }
 
     @objc func copyMarkdown(_ sender: Any?) {
@@ -223,8 +224,8 @@ final class MemoWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         case #selector(toggleFloating): item.state = memo.window.floating ? .on : .off
         case #selector(toggleAllSpaces): item.state = memo.window.allSpaces ? .on : .off
         case #selector(toggleInWidget): item.state = memo.inWidget ? .on : .off
-        case #selector(toggleCollapse): item.title = model.isCollapsed ? "Espandi memo" : "Riduci a barra"
-        case #selector(toggleHideCompleted): item.title = memo.hideCompleted ? "Mostra attività completate" : "Nascondi attività completate"
+        case #selector(toggleCollapse): item.title = model.isCollapsed ? tr("Expand Memo") : tr("Collapse to Bar")
+        case #selector(toggleHideCompleted): item.title = memo.hideCompleted ? tr("Show Completed Tasks") : tr("Hide Completed Tasks")
         case #selector(removeCompleted): return memo.blocks.contains { $0.isDoneTask }
         case #selector(pickColor): item.state = item.representedObject as? String == memo.color.rawValue ? .on : .off
         default: break

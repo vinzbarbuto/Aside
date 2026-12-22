@@ -1,7 +1,7 @@
 import AppKit
 import FoglioCore
 
-/// Tiene traccia delle finestre dei memo e decide dove aprirle.
+/// Keeps track of memo windows and decides where to open them.
 @MainActor
 final class WindowManager {
     let store: MemoStore
@@ -59,6 +59,13 @@ final class WindowManager {
         }
     }
 
+    func languageChanged() {
+        for c in controllers {
+            c.model.editor.textView.languageChanged()
+            if let memo = store.memo(c.memoID) { c.window?.title = memo.title }   // an empty memo shows a translated title
+        }
+    }
+
     private func frame(for memo: Memo, near other: NSWindow?) -> NSRect {
         let mouse = NSEvent.mouseLocation
         let screen = other?.screen ?? NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main ?? NSScreen.screens.first
@@ -70,7 +77,7 @@ final class WindowManager {
         guard let o = other?.frame else {
             return NSRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2 + 60, width: size.width, height: size.height)
         }
-        // Accanto alla finestra attuale se c'è posto, altrimenti a cascata.
+        // Next to the current window if there is room, otherwise cascading.
         let gap: CGFloat = 14
         let taken = controllers.compactMap { $0.window?.frame }
         for x in [o.maxX + gap, o.minX - gap - size.width] {
@@ -81,7 +88,7 @@ final class WindowManager {
         return Self.fit(r, screens: [visible], fallback: visible)
     }
 
-    /// Riporta sullo schermo una finestra salvata su un monitor che non c'è più.
+    /// Brings back on screen a window saved on a display that is no longer there.
     static func fit(_ frame: NSRect, screens: [NSRect], fallback: NSRect) -> NSRect {
         func overlap(_ s: NSRect) -> CGFloat { let i = s.intersection(frame); return i.isNull ? 0 : i.width * i.height }
         let best = screens.max { overlap($0) < overlap($1) }

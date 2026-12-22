@@ -1,78 +1,90 @@
-<img src="docs/icon.png" width="96" alt="Icona di Foglio">
+<img src="docs/icon.png" width="96" alt="Foglio icon">
 
 # Foglio
 
-Memo e liste di attività sempre a portata di mano, per macOS 15 e successivi (Apple Silicon).
+Memos and to-do lists always at hand, for macOS 15 and later (Apple Silicon). In English and Italian.
 
-- Finestre leggere, ridimensionabili, anche sempre in primo piano
-- Testo formattato, elenchi e checklist con attività completate da nascondere, rimuovere e ripristinare
-- Salvataggio automatico in locale: nessun account, nessun servizio esterno
-- Libreria, elenco nella barra dei menu, scorciatoie globali, widget, tema chiaro e scuro
+- Light, resizable windows that can stay on top of everything else
+- Rich text, lists and checklists; completed tasks can be hidden, removed and restored
+- Automatic local saving: no account, no external service
+- Library, menu bar list, global shortcuts, light and dark themes
+- Interactive widgets: tick tasks off right from the desktop, and choose which memos each widget shows
 
-## Installare
+## Install
 
-Non c'è ancora una versione già pronta da scaricare: l'app si compila dal codice.
+There is no ready-made download yet: the app is built from source.
 
     scripts/build.sh
     ditto dist/Foglio.app /Applications/Foglio.app
 
-Per aggiornare, esci da Foglio e ripeti i due comandi. I memo non vengono toccati.
+To update, quit Foglio and repeat both commands. Your memos are not touched.
 
-## Compilare
+## Build
 
-    scripts/build.sh      # crea dist/Foglio.app, widget compreso
-    scripts/test.sh       # 40 test: modello, salvataggio, editor, finestre
+    scripts/build.sh      # creates dist/Foglio.app, widget included
+    scripts/test.sh       # tests: model, storage, editor, windows, widget, translations
 
-Bastano i Command Line Tools con un SDK macOS 26; Xcode non è necessario. Per firmare con un certificato:
-`SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh`. Per provare senza toccare i propri memo:
-`open --env FOGLIO_HOME=/percorso/di/prova dist/Foglio.app`.
+Xcode is required, selected with `xcode-select`: it generates the App Intents metadata for the widget's
+buttons. To sign with a certificate: `SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh`. To try the app
+without touching your own memos: `open --env FOGLIO_HOME=/path/to/test dist/Foglio.app`.
 
-## Architettura
+## Architecture
 
-| Modulo | Contenuto |
+| Module | Contents |
 |---|---|
-| `FoglioCore` | Memo a blocchi, operazioni pure sulle liste, Markdown, salvataggio. Nessuna UI |
-| `FoglioKit` | Store, editor (AppKit), finestre (AppKit), viste (SwiftUI), menu e scorciatoie |
-| `Foglio` | Punto d'ingresso |
-| `FoglioWidget` | Estensione WidgetKit, in sola lettura |
+| `FoglioCore` | Block-based memos, pure list operations, Markdown, storage. No UI |
+| `FoglioKit` | Store, editor (AppKit), windows (AppKit), views (SwiftUI), menus and shortcuts |
+| `Foglio` | Entry point |
+| `FoglioWidget` | WidgetKit extension: reads memos and records ticks |
 
-- **Finestre e testo in AppKit, controlli in SwiftUI.** Livello, spazi e trascinamento richiedono `NSWindow`;
-  caselle interattive, barratura animata e righe comprimibili richiedono `NSTextView` con TextKit 1.
-- **Il significato è separato dall'aspetto.** L'editor conserva tipo di blocco e stile; font e colori si ricavano
-  in `EditorTheme`. Per aggiungere uno stile si parte da `InlineStyle`.
-- **Nascondere non modifica il testo.** Le attività completate vengono compresse a zero nel layout.
-  "Rimuovi" le sposta nell'archivio del memo, da cui si ripristinano.
+- **Windows and text in AppKit, controls in SwiftUI.** Window level, Spaces and dragging need `NSWindow`; interactive
+  checkboxes, animated strikethrough and collapsible lines need `NSTextView` with TextKit 1.
+- **Meaning is separate from appearance.** The editor stores block kind and style; `EditorTheme` derives fonts and colors.
+  To add a style, start from `InlineStyle`.
+- **Hiding does not change the text.** Completed tasks are collapsed to zero height by the layout. "Remove" moves them to
+  the memo's archive, from which they can be restored.
+- **The widget does not modify memos.** Ticks go to the `Widget` folder next to `Memos`; the app, the only one that writes
+  memos, applies them at once or at the next launch. Two processes never overwrite each other.
 
-## Dati
+## Languages
 
-`~/Library/Application Support/Foglio/Memos`, un file JSON per memo, scritto in modo atomico entro circa mezzo secondo.
-I file illeggibili finiscono in `Danneggiati`, mai cancellati. Il cestino conserva i memo per 30 giorni.
+Choose English, Italian or the system language in Settings; the app and the widget change at once. The widget gallery
+is drawn by macOS and always follows the system language.
 
-## Limiti di macOS
+The keys are the English text in the code, wrapped in `tr("…")`; translations are in `Resources/App` and
+`Resources/Widget`. To add a language, copy `it.lproj`, translate the values and add the language to
+`Language` and to `CFBundleLocalizations` in both `Info.plist` files. A test fails if an Italian translation is missing or unused.
 
-- **Un widget non può contenere un editor** né stare sopra le altre finestre: per scrivere servono le finestre dei memo.
-- **Il widget passa dall'app per spuntare un'attività** (link `foglio://`). I pulsanti che agiscono senza aprirla
-  richiedono i metadati App Intents, generati solo da Xcode. Per lo stesso motivo il memo da mostrare si sceglie
-  nell'app, con "Mostra nel widget".
-- **Senza certificato Apple** la firma è locale: l'app funziona su questo Mac, per distribuirla serve la notarizzazione.
-- **SDK 27 senza Xcode**: SwiftUI usa macro assenti dai Command Line Tools, quindi `scripts/env.sh` sceglie l'SDK 26.
+## Data
 
-## Scorciatoie
+`~/Library/Application Support/Foglio/Memos`, one JSON file per memo, written atomically within about half a second.
+Unreadable files go to `Damaged` and are never deleted. The trash keeps memos for 30 days.
+
+## macOS limits
+
+- **A widget cannot contain a text editor** or stay above other windows: writing happens in memo windows.
+- **Widget options need an Apple developer team.** With a local signature macOS never passes them to the extension, and the
+  widget would not load. So the memo to show is chosen in Settings, per widget size, or with the arrow in the widget.
+- **Without an Apple certificate** the signature is local: the app works on the Mac that built it, but distributing it
+  requires notarization.
+- **Tests without Xcode**: SwiftUI 27 uses macros missing from the Command Line Tools, so `scripts/env.sh` picks the 26 SDK.
+
+## Shortcuts
 
 | | |
 |---|---|
-| ⌃⌥N, ⌃⌥M | Nuovo memo, elenco (da qualsiasi app) |
-| ⌘N, ⌘0, ⌃⇥ | Nuovo memo, libreria, memo successivo |
-| ⇧⌘L, ⇧⌘U | Checklist, segna come completata |
-| ⇧⌘J, ⇧⌘K | Nascondi o rimuovi le completate |
-| ⌥⌘1, ⌥⌘2, ⌥⌘0 | Titolo, intestazione, testo |
-| ⌥⌘3, ⌥⌘4 | Elenco puntato, numerato |
-| ⌘B ⌘I ⌘U, ⇧⌘E, ⌘+ ⌘- | Stili, evidenzia, dimensione |
-| ⇥ ⇧⇥, ⌃⌘↑ ⌃⌘↓ | Rientro, sposta riga |
-| ⌥⌘P, ⌥⌘M, ⌘1…⌘8 | Primo piano, riduci a barra, colore |
+| ⌃⌥N, ⌃⌥M | New memo, memo list (from any app) |
+| ⌘N, ⌘0, ⌃⇥ | New memo, library, next memo |
+| ⇧⌘L, ⇧⌘U | Checklist, mark as completed |
+| ⇧⌘J, ⇧⌘K | Hide or remove completed tasks |
+| ⌥⌘1, ⌥⌘2, ⌥⌘0 | Title, heading, text |
+| ⌥⌘3, ⌥⌘4 | Bulleted list, numbered list |
+| ⌘B ⌘I ⌘U, ⇧⌘E, ⌘+ ⌘- | Styles, highlight, size |
+| ⇥ ⇧⇥, ⌃⌘↑ ⌃⌘↓ | Indent, move line |
+| ⌥⌘P, ⌥⌘M, ⌘1…⌘8 | Keep on top, collapse to bar, color |
 
-A inizio riga: `[] ` attività, `- ` elenco, `1. ` numeri, `# ` titolo, `## ` intestazione.
+At the start of a line: `[] ` task, `- ` list, `1. ` numbers, `# ` title, `## ` heading.
 
-## Licenza
+## License
 
 [MIT](LICENSE)

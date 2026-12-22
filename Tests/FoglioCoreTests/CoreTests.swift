@@ -29,7 +29,7 @@ private func tempStorage() -> MemoStorage {
         #expect(readOnly.damaged == ["bad.json"] && FileManager.default.fileExists(atPath: bad.path))
         let r = try s.loadAll()
         #expect(r.memos.count == 1 && r.damaged == ["bad.json"])
-        let kept = try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("Danneggiati").path)
+        let kept = try FileManager.default.contentsOfDirectory(atPath: s.root.appendingPathComponent("Damaged").path)
         #expect(kept.count == 1)
     }
 
@@ -93,7 +93,7 @@ private func tempStorage() -> MemoStorage {
 
     @Test func titleAndSearch() {
         var m = Memo()
-        #expect(m.title == "Nuovo memo" && m.isEmpty)
+        #expect(m.title == "New Memo" && m.isEmpty)
         m.blocks = [Block(), Block(.title, "Caffè"), Block(.todo, "Comprare latte")]
         #expect(m.title == "Caffè" && m.preview == "Comprare latte")
         #expect(m.matches("caffe LATTE") && !m.matches("tè verde"))

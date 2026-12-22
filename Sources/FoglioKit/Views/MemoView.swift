@@ -19,6 +19,7 @@ struct MemoView: View {
     var body: some View {
         VStack(spacing: 0) {
             HeaderBar(memo: memo, window: window, store: store, actions: actions, chrome: chrome)
+                .followsLanguage()
                 .frame(height: MemoWindowController.headerHeight)
             if !window.isCollapsed {
                 ZStack(alignment: .bottom) {
@@ -27,11 +28,12 @@ struct MemoView: View {
                         .transition(reduceMotion ? .opacity : .asymmetric(
                             insertion: .offset(x: 28 * window.direction).combined(with: .opacity),
                             removal: .offset(x: -28 * window.direction).combined(with: .opacity)))
-                    RemovalToast(editor: window.editor).padding(.bottom, 6).padding(.horizontal, 10)
+                    RemovalToast(editor: window.editor).followsLanguage().padding(.bottom, 6).padding(.horizontal, 10)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 FormatBar(editor: window.editor, memo: memo, window: window, actions: actions, chrome: chrome)
+                    .followsLanguage()
                     .frame(height: 38)
                     .transition(.opacity)
             }
@@ -49,7 +51,7 @@ struct MemoView: View {
 private struct SaveErrorBanner: View {
     let message: String
     var body: some View {
-        Label("Salvataggio non riuscito, riprovo…", systemImage: "exclamationmark.triangle.fill")
+        Label(tr("Couldn't save, retrying…"), systemImage: "exclamationmark.triangle.fill")
             .font(.system(size: 11.5, weight: .medium))
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(.regularMaterial, in: Capsule())
@@ -81,8 +83,8 @@ private struct HeaderBar: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                     .buttonStyle(ToolButtonStyle(active: memo.window.floating, tint: memo.color.accentColor))
-                    .help(memo.window.floating ? "Non tenere più in primo piano" : "Tieni in primo piano")
-                    .accessibilityLabel("In primo piano")
+                    .help(memo.window.floating ? tr("Stop Keeping on Top") : tr("Keep on Top"))
+                    .accessibilityLabel(tr("Always on top"))
                     .opacity(chrome || memo.window.floating ? 1 : 0)
                     more.opacity(chrome ? 1 : 0)
                 }
@@ -104,8 +106,8 @@ private struct HeaderBar: View {
         }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(.snappy(duration: 0.18)) { dotHover = h } }
-        .help("Chiudi (il memo resta nella libreria)")
-        .accessibilityLabel("Chiudi memo")
+        .help(tr("Close (the memo stays in the library)"))
+        .accessibilityLabel(tr("Close memo"))
     }
 
     private var title: some View {
@@ -121,8 +123,8 @@ private struct HeaderBar: View {
         }
         .buttonStyle(.plain)
         .opacity(window.isCollapsed || window.isHovering || switcher ? 1 : 0)
-        .help("Passa a un altro memo")
-        .accessibilityLabel("Cambia memo, attuale: \(memo.title)")
+        .help(tr("Switch to another memo"))
+        .accessibilityLabel(tr("Switch memo, current: \(memo.title)"))
         .popover(isPresented: $switcher, arrowEdge: .bottom) {
             MemoSwitcher(store: store, current: memo.id) { id in
                 switcher = false
@@ -132,8 +134,8 @@ private struct HeaderBar: View {
     }
 
     private var more: some View {
-        ToolMenu(help: "Altre azioni") {
-            Menu("Colore") {
+        ToolMenu(help: tr("More actions")) {
+            Menu(tr("Color")) {
                 ForEach(MemoColor.allCases) { c in
                     Toggle(isOn: Binding(get: { memo.color == c }, set: { _ in actions.setColor(c) })) {
                         Image(nsImage: Self.swatch(c))
@@ -142,17 +144,17 @@ private struct HeaderBar: View {
                 }
             }
             Divider()
-            Button(memo.hideCompleted ? "Mostra attività completate" : "Nascondi attività completate") { actions.toggleHideCompleted(nil) }
-            Button("Rimuovi attività completate") { actions.removeCompleted(nil) }.disabled(!memo.blocks.contains { $0.isDoneTask })
-            Button("Attività rimosse…") { actions.showArchive(nil) }
+            Button(memo.hideCompleted ? tr("Show Completed Tasks") : tr("Hide Completed Tasks")) { actions.toggleHideCompleted(nil) }
+            Button(tr("Remove Completed Tasks")) { actions.removeCompleted(nil) }.disabled(!memo.blocks.contains { $0.isDoneTask })
+            Button(tr("Removed Tasks…")) { actions.showArchive(nil) }
             Divider()
-            Toggle("Mostra su tutti gli spazi", isOn: Binding(get: { memo.window.allSpaces }, set: { _ in actions.toggleAllSpaces(nil) }))
-            Toggle("Mostra nel widget", isOn: Binding(get: { memo.inWidget }, set: { _ in actions.toggleInWidget(nil) }))
-            Button(window.isCollapsed ? "Espandi memo" : "Riduci a barra") { actions.toggleCollapse(nil) }
+            Toggle(tr("Show on All Spaces"), isOn: Binding(get: { memo.window.allSpaces }, set: { _ in actions.toggleAllSpaces(nil) }))
+            Toggle(tr("Show in Widget"), isOn: Binding(get: { memo.inWidget }, set: { _ in actions.toggleInWidget(nil) }))
+            Button(window.isCollapsed ? tr("Expand Memo") : tr("Collapse to Bar")) { actions.toggleCollapse(nil) }
             Divider()
-            Button("Copia come Markdown") { actions.copyMarkdown(nil) }
-            Button("Duplica") { actions.duplicateMemo(nil) }
-            Button("Sposta nel cestino", role: .destructive) { actions.trashMemo(nil) }
+            Button(tr("Copy as Markdown")) { actions.copyMarkdown(nil) }
+            Button(tr("Duplicate")) { actions.duplicateMemo(nil) }
+            Button(tr("Move to Trash"), role: .destructive) { actions.trashMemo(nil) }
         } icon: {
             Image(systemName: "ellipsis").frame(width: 15, height: 24).contentShape(Rectangle())
         }
@@ -221,8 +223,8 @@ private struct RemovalToast: View {
         ZStack {
             if !editor.justRemoved.isEmpty {
                 HStack(spacing: 10) {
-                    Text(editor.justRemoved.count == 1 ? "1 attività rimossa" : "\(editor.justRemoved.count) attività rimosse").foregroundStyle(.secondary)
-                    Button("Annulla") { editor.undoRemoval() }.buttonStyle(.plain).fontWeight(.semibold).foregroundStyle(.tint)
+                    Text(editor.justRemoved.count == 1 ? tr("1 task removed") : tr("\(editor.justRemoved.count) tasks removed")).foregroundStyle(.secondary)
+                    Button(tr("Undo")) { editor.undoRemoval() }.buttonStyle(.plain).fontWeight(.semibold).foregroundStyle(.tint)
                 }
                 .font(.system(size: 12))
                 .lineLimit(1)
@@ -249,7 +251,7 @@ private struct FormatBar: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            // La barra si adatta alla larghezza: ciò che non entra resta nel menu "Aa".
+            // The toolbar adapts to the width: what does not fit stays in the "Aa" menu.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 1) { styleMenu; separator; inline; highlightMenu; separator; lists }
                 HStack(spacing: 1) { styleMenu; inline; separator; lists }
@@ -276,22 +278,22 @@ private struct FormatBar: View {
 
     private var inline: some View {
         HStack(spacing: 1) {
-            tool("bold", "Grassetto  ⌘B", active: editor.format.style.bold) { text.toggleStyle(\.bold) }
-            tool("italic", "Corsivo  ⌘I", active: editor.format.style.italic) { text.toggleStyle(\.italic) }
-            tool("underline", "Sottolineato  ⌘U", active: editor.format.style.underline) { text.toggleStyle(\.underline) }
+            tool("bold", tr("Bold  ⌘B"), active: editor.format.style.bold) { text.toggleStyle(\.bold) }
+            tool("italic", tr("Italic  ⌘I"), active: editor.format.style.italic) { text.toggleStyle(\.italic) }
+            tool("underline", tr("Underline  ⌘U"), active: editor.format.style.underline) { text.toggleStyle(\.underline) }
         }
     }
 
     private var lists: some View {
         HStack(spacing: 1) {
-            tool("checklist", "Checklist  ⇧⌘L", active: editor.format.kind == .todo) { text.setKind(.todo) }
-            tool("list.bullet", "Elenco puntato", active: editor.format.kind == .bullet) { text.setKind(.bullet) }
-            tool("list.number", "Elenco numerato", active: editor.format.kind == .number) { text.setKind(.number) }
+            tool("checklist", tr("Checklist  ⇧⌘L"), active: editor.format.kind == .todo) { text.setKind(.todo) }
+            tool("list.bullet", tr("Bulleted List"), active: editor.format.kind == .bullet) { text.setKind(.bullet) }
+            tool("list.number", tr("Numbered List"), active: editor.format.kind == .number) { text.setKind(.number) }
         }
     }
 
     private var highlightMenu: some View {
-        ToolMenu(help: "Evidenzia") { highlightItems } icon: {
+        ToolMenu(help: tr("Highlight")) { highlightItems } icon: {
             Image(systemName: "highlighter")
                 .foregroundStyle(editor.format.style.highlight == nil ? AnyShapeStyle(Color.primary.opacity(0.62)) : AnyShapeStyle(tint))
                 .frame(width: 15, height: 24).contentShape(Rectangle())
@@ -303,23 +305,23 @@ private struct FormatBar: View {
             Toggle(h.name, isOn: Binding(get: { editor.format.style.highlight == h }, set: { _ in text.setHighlight(h); editor.focus() }))
         }
         Divider()
-        Button("Nessuna evidenziazione") { text.updateStyle { $0.highlight = nil }; editor.focus() }
+        Button(tr("No Highlight")) { text.updateStyle { $0.highlight = nil }; editor.focus() }
     }
 
     private var styleMenu: some View {
-        ToolMenu(help: "Stile del testo") {
-            Section("Paragrafo") {
-                kindItem("Titolo", .title)
-                kindItem("Intestazione", .heading)
-                kindItem("Testo", .body)
+        ToolMenu(help: tr("Text style")) {
+            Section(tr("Paragraph")) {
+                kindItem(tr("Title"), .title)
+                kindItem(tr("Heading"), .heading)
+                kindItem(tr("Text"), .body)
             }
-            Section("Dimensione") {
-                sizeItem("Piccolo", .small); sizeItem("Normale", .normal); sizeItem("Grande", .large); sizeItem("Molto grande", .huge)
+            Section(tr("Size")) {
+                sizeItem(tr("Small"), .small); sizeItem(tr("Normal"), .normal); sizeItem(tr("Large"), .large); sizeItem(tr("Extra Large"), .huge)
             }
-            Section("Stile") {
-                styleItem("Grassetto", \.bold); styleItem("Corsivo", \.italic)
-                styleItem("Sottolineato", \.underline); styleItem("Barrato", \.strike)
-                Menu("Evidenzia") { highlightItems }
+            Section(tr("Style")) {
+                styleItem(tr("Bold"), \.bold); styleItem(tr("Italic"), \.italic)
+                styleItem(tr("Underline"), \.underline); styleItem(tr("Strikethrough"), \.strike)
+                Menu(tr("Highlight")) { highlightItems }
             }
         } icon: {
             Text("Aa").font(.system(size: 13, weight: .medium)).frame(height: 24).contentShape(Rectangle())
@@ -344,11 +346,11 @@ private struct FormatBar: View {
     @ViewBuilder private var taskMenu: some View {
         let total = memo.tasks.count, done = total - memo.openTasks.count
         if total > 0 || !memo.recoverable.isEmpty {
-            ToolMenu(help: "Attività completate: \(done) di \(total)") {
-                Button(memo.hideCompleted ? "Mostra completate" : "Nascondi completate") { actions.toggleHideCompleted(nil) }
-                Button("Rimuovi completate") { actions.removeCompleted(nil) }.disabled(done == 0)
+            ToolMenu(help: tr("Completed tasks: \(done) of \(total)")) {
+                Button(memo.hideCompleted ? tr("Show Completed") : tr("Hide Completed")) { actions.toggleHideCompleted(nil) }
+                Button(tr("Remove Completed")) { actions.removeCompleted(nil) }.disabled(done == 0)
                 Divider()
-                Button("Attività rimosse (\(memo.recoverable.count))…") { actions.showArchive(nil) }.disabled(memo.recoverable.isEmpty)
+                Button(tr("Removed Tasks (\(memo.recoverable.count))…")) { actions.showArchive(nil) }.disabled(memo.recoverable.isEmpty)
             } icon: {
                 HStack(spacing: 5) {
                     if memo.hideCompleted && done > 0 { Image(systemName: "eye.slash").font(.system(size: 10)) }
@@ -369,15 +371,15 @@ private struct ArchiveView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Attività rimosse").font(.system(size: 13, weight: .semibold))
+                Text(tr("Removed tasks")).font(.system(size: 13, weight: .semibold))
                 Spacer()
                 if !memo.recoverable.isEmpty {
-                    Button("Ripristina tutte") { editor.restore(memo.recoverable, keepDone: false) }.buttonStyle(.plain)
+                    Button(tr("Restore all")) { editor.restore(memo.recoverable, keepDone: false) }.buttonStyle(.plain)
                         .font(.system(size: 11.5, weight: .medium)).foregroundStyle(.tint)
                 }
             }
             if memo.recoverable.isEmpty {
-                Text("Qui trovi le attività completate che rimuovi dal memo.").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(tr("Completed tasks you remove from the memo appear here.")).font(.system(size: 12)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 60)
             } else {
                 ScrollView {
@@ -385,13 +387,13 @@ private struct ArchiveView: View {
                         ForEach(memo.recoverable) { task in
                             HStack(spacing: 8) {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(task.block.text.isEmpty ? "Senza testo" : task.block.text).font(.system(size: 12.5)).lineLimit(2)
+                                    Text(task.block.text.isEmpty ? tr("No text") : task.block.text).font(.system(size: 12.5)).lineLimit(2)
                                     Text(relativeDate(task.removedAt)).font(.system(size: 10.5)).foregroundStyle(.tertiary)
                                 }
                                 Spacer(minLength: 4)
                                 Button { editor.restore([task], keepDone: false) } label: { Image(systemName: "arrow.uturn.backward") }
-                                    .buttonStyle(ToolButtonStyle(tint: memo.color.accentColor)).help("Rimetti tra le attività da fare")
-                                    .accessibilityLabel("Ripristina \(task.block.text)")
+                                    .buttonStyle(ToolButtonStyle(tint: memo.color.accentColor)).help(tr("Put back among tasks to do"))
+                                    .accessibilityLabel(tr("Restore \(task.block.text)"))
                             }
                             .padding(.vertical, 3)
                         }

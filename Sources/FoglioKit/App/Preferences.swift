@@ -5,15 +5,23 @@ import ServiceManagement
 
 enum Appearance: String, CaseIterable {
     case system, light, dark
-    var name: String { self == .system ? "Sistema" : self == .light ? "Chiaro" : "Scuro" }
+    var name: String { self == .system ? tr("System") : self == .light ? tr("Light") : tr("Dark") }
     var value: NSAppearance? { self == .system ? nil : NSAppearance(named: self == .light ? .aqua : .darkAqua) }
 }
 
-/// Preferenze dell'app, salvate in UserDefaults.
+/// App preferences, stored in UserDefaults.
 @MainActor
 final class Preferences: ObservableObject {
     static let baseSizes: ClosedRange<Double> = 12...18
     private let defaults: UserDefaults
+    private static let languageKey = "AppleLanguages"
+
+    /// Preferred languages of this app alone, or of the whole Mac.
+    private static func languages(_ domain: CFString) -> [String] {
+        CFPreferencesCopyValue(languageKey as CFString, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String] ?? []
+    }
+
+    static func resolved(_ choice: Language?) -> Language { choice ?? .best(for: languages(kCFPreferencesAnyApplication)) }
 
     @Published var baseSize: Double { didSet { defaults.set(baseSize, forKey: "baseSize") } }
     @Published var showInDock: Bool { didSet { defaults.set(showInDock, forKey: "showInDock") } }
@@ -21,6 +29,12 @@ final class Preferences: ObservableObject {
     @Published var floatNew: Bool { didSet { defaults.set(floatNew, forKey: "floatNew") } }
     @Published var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
     @Published var newColor: MemoColor? { didSet { defaults.set(newColor?.rawValue, forKey: "newColor") } }
+    /// `nil` follows the Mac. Stored where System Settings keeps the per-app language, so the two always agree.
+    @Published var language: Language? {
+        didSet {
+            if let language { defaults.set([language.rawValue], forKey: Self.languageKey) } else { defaults.removeObject(forKey: Self.languageKey) }
+        }
+    }
     @Published private(set) var loginError: String?
 
     init(defaults: UserDefaults = .standard) {
@@ -32,10 +46,11 @@ final class Preferences: ObservableObject {
         hotKeys = defaults.bool(forKey: "hotKeys")
         floatNew = defaults.bool(forKey: "floatNew")
         appearance = defaults.string(forKey: "appearance").flatMap(Appearance.init(rawValue:)) ?? .system
+        language = Self.languages(kCFPreferencesCurrentApplication).first.flatMap(Language.init(preference:))
         newColor = defaults.string(forKey: "newColor").flatMap(MemoColor.init(rawValue:))
     }
 
-    /// Colore scelto oppure, a rotazione, quello meno usato tra i memo presenti.
+    /// The chosen color or, in rotation, the least used among current memos.
     func colorForNewMemo(existing: [Memo]) -> MemoColor {
         if let newColor { return newColor }
         let palette = MemoColor.allCases.filter { $0 != .graphite }

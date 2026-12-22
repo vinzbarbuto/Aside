@@ -1,4 +1,4 @@
-// Disegna l'icona dell'app e ne scrive l'iconset. Uso: swift scripts/icon.swift <cartella.iconset>
+// Draws the app icon and writes its iconset. Usage: swift scripts/icon.swift <folder.iconset>
 import AppKit
 
 func hex(_ v: UInt32) -> NSColor {
@@ -20,7 +20,7 @@ func draw(_ px: Int) -> Data {
     c.saveGState(); shadow(12, 24, 0.28); hex(0xF2B233).setFill(); plate.fill(); c.restoreGState()
     NSGradient(starting: hex(0xFFD36B), ending: hex(0xEE9F1F))!.draw(in: plate, angle: -90)
 
-    // Foglio con l'angolo in basso a destra piegato.
+    // A sheet with its bottom right corner folded.
     let r = NSRect(x: 262, y: 262, width: 500, height: 500), k: CGFloat = 62, fold: CGFloat = 132
     let sheet = NSBezierPath()
     sheet.move(to: NSPoint(x: r.minX + k, y: r.minY))

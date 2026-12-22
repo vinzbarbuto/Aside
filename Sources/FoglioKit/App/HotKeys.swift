@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Scorciatoie globali. L'API Carbon è l'unica che non richiede il permesso di Accessibilità.
+/// Global shortcuts. The Carbon API is the only one that does not need Accessibility permission.
 @MainActor
 final class HotKeys {
     static let shared = HotKeys()
@@ -17,7 +17,7 @@ final class HotKeys {
             var ref: EventHotKeyRef?
             let status = RegisterEventHotKey(UInt32(item.key), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x464F_474C, id: id),
                                              GetApplicationEventTarget(), 0, &ref)
-            guard status == noErr, let ref else { NSLog("Foglio: scorciatoia globale non disponibile (\(status))"); continue }
+            guard status == noErr, let ref else { NSLog("Foglio: global shortcut unavailable (\(status))"); continue }
             refs.append(ref)
             actions[id] = item.action
         }

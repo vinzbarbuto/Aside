@@ -5,13 +5,13 @@ let package = Package(
     name: "Foglio",
     platforms: [.macOS(.v15)],
     targets: [
-        // Modello, salvataggio e operazioni sul documento. Nessuna dipendenza dalla UI.
+        // Model, storage and document operations. No UI dependencies.
         .target(name: "FoglioCore"),
-        // Editor, finestre e viste.
+        // Editor, windows and views.
         .target(name: "FoglioKit", dependencies: ["FoglioCore"]),
-        // Punto d'ingresso dell'app.
+        // App entry point.
         .executableTarget(name: "Foglio", dependencies: ["FoglioKit"]),
-        // Estensione WidgetKit: scripts/build.sh la impacchetta come .appex.
+        // WidgetKit extension: scripts/build.sh packages it as an .appex.
         .executableTarget(
             name: "FoglioWidget",
             dependencies: ["FoglioCore"],

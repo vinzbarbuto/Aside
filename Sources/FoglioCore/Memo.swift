@@ -7,18 +7,18 @@ public enum MemoColor: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var name: String {
         switch self {
-        case .sand: "Sabbia"
-        case .peach: "Pesca"
-        case .rose: "Rosa"
-        case .lavender: "Lavanda"
-        case .sky: "Cielo"
-        case .teal: "Laguna"
-        case .sage: "Salvia"
-        case .graphite: "Grafite"
+        case .sand: tr("Sand")
+        case .peach: tr("Peach")
+        case .rose: tr("Rose")
+        case .lavender: tr("Lavender")
+        case .sky: tr("Sky")
+        case .teal: tr("Lagoon")
+        case .sage: tr("Sage")
+        case .graphite: tr("Graphite")
         }
     }
 
-    /// Fondo (chiaro, scuro) e accento (chiaro, scuro) in formato 0xRRGGBB.
+    /// Paper (light, dark) and accent (light, dark) as 0xRRGGBB.
     public var hex: (paper: (UInt32, UInt32), accent: (UInt32, UInt32)) {
         switch self {
         case .sand: ((0xFFFAEB, 0x2A2721), (0xD6951A, 0xE8B54A))
@@ -33,7 +33,7 @@ public enum MemoColor: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 }
 
-/// Attività completata e rimossa dal memo, ancora recuperabile.
+/// A completed task removed from the memo, still recoverable.
 public struct ArchivedTask: Codable, Hashable, Identifiable, Sendable {
     public var block: Block
     public var index: Int
@@ -99,14 +99,14 @@ public struct Memo: Codable, Identifiable, Hashable, Sendable {
         blocks.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
-    public var title: String { lines.first.map { String($0.prefix(80)) } ?? "Nuovo memo" }
+    public var title: String { lines.first.map { String($0.prefix(80)) } ?? tr("New Memo") }
     public var preview: String { lines.dropFirst().prefix(3).joined(separator: " · ") }
     public var isEmpty: Bool { lines.isEmpty }
     public var isTrashed: Bool { deletedAt != nil }
     public var tasks: [Block] { blocks.filter { $0.kind == .todo && !$0.runs.isEmpty } }
     public var openTasks: [Block] { tasks.filter { !$0.done } }
 
-    /// Attività rimosse che non sono già tornate nel testo, per esempio con Annulla.
+    /// Removed tasks that are not already back in the text, for example through Undo.
     public var recoverable: [ArchivedTask] {
         let present = Set(blocks.map(\.id))
         return archive.filter { !present.contains($0.id) }.sorted { $0.removedAt > $1.removedAt }

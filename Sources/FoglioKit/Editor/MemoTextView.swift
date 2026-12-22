@@ -5,8 +5,8 @@ extension NSPasteboard.PasteboardType {
     static let memoBlocks = NSPasteboard.PasteboardType("app.foglio.blocks")
 }
 
-/// L'editor del memo. Tutte le modifiche strutturali leggono i paragrafi come `Block`, li trasformano con
-/// funzioni pure e riscrivono l'intervallo passando da `shouldChangeText`, così Annulla funziona sempre.
+/// The memo editor. All structural changes read paragraphs as `Block`s, transform them with
+/// pure functions and rewrite the range through `shouldChangeText`, so Undo always works.
 @MainActor
 final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
     weak var model: EditorModel?
@@ -20,7 +20,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
     var accent: NSColor = .controlAccentColor { didSet { insertionPointColor = accent; needsDisplay = true } }
     private(set) var hidesCompleted = false
     private(set) var hoveredMarker: UUID?
-    /// Tipo scelto per l'ultima riga ancora vuota, che non ha caratteri su cui conservarlo.
+    /// Kind chosen for a last line that is still empty and has no characters to store it on.
     private var pendingKind: BlockKind?
     private var isCleaning = false
     private let ownUndoManager = UndoManager()
@@ -41,7 +41,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return view
     }
 
-    // NSTextView non trattiene lo storage quando la catena TextKit è costruita a mano.
+    // NSTextView does not retain the storage when the TextKit chain is built by hand.
     private var retainedStorage: NSTextStorage?
 
     private func configure() {
@@ -65,19 +65,24 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         linkTextAttributes = [.underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand]
         insertionPointColor = accent
         typingAttributes = theme.attributes(.body, .init())
-        setAccessibilityLabel("Contenuto del memo")
+        languageChanged()
     }
 
     override var undoManager: UndoManager? { ownUndoManager }
 
-    // Senza questi, il menu chiederebbe l'annullamento alla finestra, che non conosce quello dell'editor.
+    // Without these, the menu would ask the window to undo, and it does not know the editor's undo manager.
     @objc func undo(_ sender: Any?) { breakUndoCoalescing(); ownUndoManager.undo() }
     @objc func redo(_ sender: Any?) { ownUndoManager.redo() }
 
     private var text: NSTextStorage { textStorage! }
     private var plain: NSString { text.string as NSString }
 
-    // MARK: Contenuto
+    func languageChanged() {
+        setAccessibilityLabel(tr("Memo content"))
+        needsDisplay = true   // the placeholder
+    }
+
+    // MARK: Content
 
     func load(_ blocks: [Block], hidesCompleted: Bool) {
         self.hidesCompleted = hidesCompleted
@@ -119,11 +124,11 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return found
     }
 
-    // MARK: Stile derivato
+    // MARK: Derived style
 
     func textStorage(_ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions,
                      range: NSRange, changeInLength delta: Int) {
-        // Un paragrafo in più: dividere una voce cambia anche la riga successiva.
+        // One more paragraph: splitting an item also changes the next line.
         restyle(DocumentCodec.paragraphs(of: storage.string as NSString,
                                          in: NSRange(location: range.location, length: range.length + 1)))
     }
@@ -135,7 +140,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
             text.enumerateAttributes(in: p) { old, r, _ in
                 let style = (old[.memoStyle] as? StyleBox)?.style ?? .init()
                 var new = theme.attributes(kind, style, indent: head?.indent ?? 0, link: old[.link])
-                // `memoBlock` resta quello del carattere: unendo e ridividendo due righe ognuna ritrova il suo tipo.
+                // `memoBlock` stays the character's own: after joining and splitting two lines, each gets its kind back.
                 new[.memoBlock] = old[.memoBlock]
                 if let a = old[.attachment] as? MarkerAttachment, r.length == 1 { new[.attachment] = a }
                 text.setAttributes(new, range: r)
@@ -143,7 +148,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         }
     }
 
-    /// Lo stile con cui si scriverà nella posizione attuale.
+    /// The style that typing will use at the current position.
     private func refreshTyping() {
         let caret = selectedRange().location
         let p = paragraph(at: caret), c = content(p)
@@ -194,7 +199,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return out
     }
 
-    // MARK: Modifiche
+    // MARK: Editing
 
     private func edit(_ range: NSRange, with new: NSAttributedString, selection: NSRange) {
         breakUndoCoalescing()
@@ -205,7 +210,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         refreshTyping()
     }
 
-    /// Riscrive i paragrafi toccati dalla selezione. Il cursore resta sullo stesso testo.
+    /// Rewrites the paragraphs touched by the selection. The cursor stays on the same text.
     private func rewrite(_ ps: [NSRange]? = nil, _ transform: ([Block]) -> [Block]) {
         let ps = ps ?? selectedParagraphs
         guard let first = ps.first, let last = ps.last else { return }
@@ -228,7 +233,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         let end = sel.length == 0 ? start : max(start, map(NSMaxRange(sel)))
         edit(range, with: rendered, selection: NSRange(location: start, length: end - start))
 
-        // L'ultima riga vuota non può portare con sé il tipo: lo si ricorda finché non si scrive.
+        // The last empty line cannot carry its kind: remember it until something is typed.
         if let b = new.last, !b.kind.isList, b.runs.isEmpty, paragraph(at: selectedRange().location).length == 0 {
             pendingKind = b.kind
             refreshTyping()
@@ -242,7 +247,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         needsDisplay = true
     }
 
-    /// Unendo due righe può restare una casella in mezzo al testo: va tolta, nello stesso passo di Annulla.
+    /// Joining two lines can leave a checkbox mid-text: remove it, in the same Undo step.
     private func removeStrayMarkers() {
         var stray: [NSRange] = []
         text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { v, r, _ in
@@ -303,7 +308,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         guard let first = ps.first, let last = ps.last else { return }
         let all = DocumentCodec.allParagraphs(of: plain)
         guard let i = all.firstIndex(of: first), let j = all.firstIndex(of: last) else { return }
-        // Si salta oltre le righe nascoste, altrimenti sembrerebbe che non succeda nulla.
+        // Skip over hidden lines, otherwise it would look as if nothing happened.
         let range = up ? Array(all[..<i].reversed()) : Array(all[(j + 1)...])
         guard let hop = range.firstIndex(where: { !isHidden($0) }) else { return NSSound.beep() }
         let lo = up ? i - 1 - hop : i, hi = up ? j : j + 1 + hop
@@ -320,7 +325,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         scrollRangeToVisible(selectedRange())
     }
 
-    // MARK: Attività
+    // MARK: Tasks
 
     func toggleTask(id: UUID) {
         guard let location = location(of: id), let old = DocumentCodec.marker(in: text, at: location), old.kind == .todo else { return }
@@ -329,10 +334,10 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         breakUndoCoalescing()
         guard shouldChangeText(in: r, replacementString: nil) else { return }
         text.addAttribute(.attachment, value: new, range: r)
-        // Va avviata prima di `didChangeText`, così il primo fotogramma è già quello di partenza.
+        // Must start before `didChangeText`, so the first frame is already the starting one.
         animator.run(id, .check, from: old.done ? 1 : 0, to: new.done ? 1 : 0, duration: new.done ? 0.42 : 0.22)
         if hidesCompleted {
-            // Il tempo di vedere la spunta, poi la riga si chiude.
+            // Time to see the tick, then the line closes.
             if new.done { animator.run(id, .visibility, from: 1, to: 0, duration: 0.28, delay: 0.7) }
             else { animator.run(id, .visibility, from: 0, to: 1, duration: 0.24) }
             layoutManager?.invalidateLayout(forCharacterRange: paragraph(at: location), actualCharacterRange: nil)
@@ -342,7 +347,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         NSAccessibility.post(element: self, notification: .layoutChanged)
     }
 
-    /// Spunta le attività selezionate; se sono già tutte fatte, le riapre.
+    /// Completes the selected tasks; if they are all done, reopens them.
     func toggleSelectedTasks() {
         let tasks = selectedParagraphs.compactMap(marker).filter { $0.kind == .todo }
         guard !tasks.isEmpty else { return setKind(.todo) }
@@ -361,7 +366,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         if hide { ensureVisibleLine() }
     }
 
-    /// Toglie dal testo le attività completate e le restituisce con la loro posizione.
+    /// Removes completed tasks from the text and returns them with their position.
     func removeCompleted() -> [ArchivedTask] {
         let all = blocks
         let gone = all.enumerated().filter { $0.element.isDoneTask }.map { ArchivedTask(block: $0.element, index: $0.offset) }
@@ -392,7 +397,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return m.kind == .todo && m.done
     }
 
-    /// Se tutte le righe sono nascoste non ci sarebbe dove mettere il cursore.
+    /// If every line is hidden there would be nowhere to put the cursor.
     private func ensureVisibleLine() {
         if DocumentCodec.allParagraphs(of: plain).allSatisfy(isHidden) {
             edit(NSRange(location: text.length, length: 0),
@@ -415,14 +420,14 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         needsDisplay = true
     }
 
-    // MARK: Tastiera
+    // MARK: Keyboard
 
     override func insertNewline(_ sender: Any?) {
         let sel = selectedRange()
         let p = paragraph(at: sel.location), c = content(p)
         guard let m = marker(p) else { return super.insertNewline(sender) }
         if sel.length == 0 && c.length == 0 {
-            // Invio su una voce vuota: prima si esce dal rientro, poi dalla lista.
+            // Return on an empty item: first leave the indent, then the list.
             return rewrite { m.indent > 0 ? BlockOps.indent($0, by: -1) : BlockOps.toggle(m.kind, in: $0) }
         }
         let fresh = Block(m.kind, "", indent: m.indent)
@@ -453,14 +458,14 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         super.deleteBackward(sender)
     }
 
-    /// Backspace dopo righe nascoste: non deve mai cancellare ciò che non si vede.
+    /// Backspace after hidden lines: it must never delete what cannot be seen.
     private func joinPastHidden(_ p: NSRange) {
         let all = DocumentCodec.allParagraphs(of: plain)
         guard content(p).length == 0, let previous = all.last(where: { $0.location < p.location && !isHidden($0) }) else {
             return NSSound.beep()
         }
         let caret = NSMaxRange(content(previous))
-        // La riga vuota è l'ultima: si toglie l'a capo che la precede. Altrimenti il suo.
+        // The empty line is the last one: remove the line break before it. Otherwise its own.
         let r = p.length == 0 ? NSRange(location: p.location - 1, length: 1) : p
         edit(r, with: NSAttributedString(), selection: NSRange(location: caret, length: 0))
     }
@@ -482,7 +487,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         if selectedParagraphs.contains(where: { marker($0) != nil }) { indentSelection(by: -1) }
     }
 
-    /// Prima del testo di una voce c'è solo la casella: il cursore va alla riga sopra.
+    /// Before an item's text there is only the checkbox: the cursor goes to the line above.
     private func leaveLineBackward() -> Bool {
         let sel = selectedRange()
         let p = paragraph(at: sel.location)
@@ -501,7 +506,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         if string as? String == " ", !hasMarkedText(), selectedRange().length == 0 { convertShortcut() }
     }
 
-    /// "- ", "1. ", "[] ", "# " a inizio riga diventano liste e titoli.
+    /// "- ", "1. ", "[] ", "# " at the start of a line become lists and titles.
     private func convertShortcut() {
         let caret = selectedRange().location
         let p = paragraph(at: caret), c = content(p)
@@ -523,7 +528,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         if let m = marker(q) { animateAppear(m.id) }
     }
 
-    // MARK: Selezione
+    // MARK: Selection
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         guard textStorage != nil, ranges.count == 1, let r = ranges.first?.rangeValue, NSMaxRange(r) <= text.length else {
@@ -532,7 +537,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         super.setSelectedRanges([NSValue(range: adjusted(r))], affinity: affinity, stillSelecting: stillSelecting)
     }
 
-    /// Il cursore non può stare prima della casella né dentro una riga nascosta.
+    /// The cursor cannot sit before the checkbox or inside a hidden line.
     private func adjusted(_ r: NSRange) -> NSRange {
         var p = paragraph(at: r.location)
         if r.length > 0 {
@@ -552,7 +557,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         return r
     }
 
-    /// Triplo clic: solo il testo della voce, senza casella né a capo.
+    /// Triple click: only the item's text, without checkbox or line break.
     override func selectionRange(forProposedRange range: NSRange, granularity: NSSelectionGranularity) -> NSRange {
         let r = super.selectionRange(forProposedRange: range, granularity: granularity)
         guard granularity == .selectByParagraph, r.location < text.length else { return r }
@@ -608,7 +613,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard text.length == 0 else { return }
-        NSAttributedString(string: "Scrivi qualcosa…", attributes: [
+        NSAttributedString(string: tr("Write something…"), attributes: [
             .font: theme.font(pendingKind ?? .body, .init()), .foregroundColor: EditorTheme.ink.withAlphaComponent(0.32),
         ]).draw(at: NSPoint(x: textContainerOrigin.x, y: textContainerOrigin.y))
     }
@@ -618,7 +623,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         if window == nil { animator.stop() }
     }
 
-    // MARK: Appunti
+    // MARK: Clipboard
 
     override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.memoBlocks, .rtf, .string] }
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.memoBlocks, .rtf, .html, .string] }
@@ -630,7 +635,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
             var b = block
             let r = NSIntersectionRange(content(p), sel)
             b.runs = r.length > 0 ? DocumentCodec.runs(in: text, range: r) : []
-            // Un frammento di riga si copia come semplice testo.
+            // A fragment of a line is copied as plain text.
             if ps.count == 1, r.length < content(p).length || sel.location > p.location { b.convert(to: .body) }
             return b
         }
@@ -653,7 +658,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
                 plainBlock.kind = b.kind.isList ? .body : b.kind
                 rich.append(DocumentCodec.render([plainBlock], theme: theme, trailingNewline: i < blocks.count - 1))
             }
-            // Fuori dall'app il colore lo decide chi riceve.
+            // Outside the app, the receiver decides the color.
             rich.removeAttribute(.foregroundColor, range: NSRange(location: 0, length: rich.length))
             guard let data = rich.rtf(from: NSRange(location: 0, length: rich.length)) else { return false }
             return pasteboard.setData(data, forType: type)
@@ -686,7 +691,7 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         switch type {
         case .memoBlocks:
             guard let data = pasteboard.data(forType: type), let b = try? JSONDecoder().decode([Block].self, from: data) else { return false }
-            pasted = b.map { var c = $0; c.id = UUID(); return c }   // una copia è un'attività nuova
+            pasted = b.map { var c = $0; c.id = UUID(); return c }   // a copy is a new task
         case .rtf, .html:
             guard let data = pasteboard.data(forType: type) else { return false }
             let options: [NSAttributedString.DocumentReadingOptionKey: Any] = type == .rtf
@@ -725,9 +730,9 @@ final class MemoTextView: NSTextView, @preconcurrency NSTextStorageDelegate {
         scrollRangeToVisible(selectedRange())
     }
 
-    // MARK: Accessibilità
+    // MARK: Accessibility
 
-    /// Le caselle sono disegnate a mano: VoiceOver le vede come vere checkbox.
+    /// Checkboxes are drawn by hand: VoiceOver sees them as real checkboxes.
     override func accessibilityChildren() -> [Any]? {
         guard let layout = layoutManager as? MemoLayoutManager, let window else { return super.accessibilityChildren() }
         var boxes: [Any] = []

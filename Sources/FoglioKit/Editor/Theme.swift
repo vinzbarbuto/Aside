@@ -21,10 +21,10 @@ extension MemoColor {
 extension Highlight {
     var name: String {
         switch self {
-        case .yellow: "Giallo"
-        case .green: "Verde"
-        case .blue: "Azzurro"
-        case .pink: "Rosa"
+        case .yellow: tr("Yellow")
+        case .green: tr("Green")
+        case .blue: tr("Blue")
+        case .pink: tr("Pink")
         }
     }
 
@@ -38,7 +38,7 @@ extension Highlight {
     }
 }
 
-/// Traduce il significato (tipo di blocco, stile) in aspetto. È l'unico punto in cui si decide la tipografia.
+/// Turns meaning (block kind, style) into appearance. The only place where typography is decided.
 struct EditorTheme {
     static let markerWidth: CGFloat = 25
     static let indentWidth: CGFloat = 22
@@ -92,9 +92,9 @@ struct EditorTheme {
 }
 
 extension NSAttributedString.Key {
-    /// `StyleBox`: lo stile scelto dall'utente. Font e colori si ricavano da qui, mai il contrario.
+    /// `StyleBox`: the style chosen by the user. Fonts and colors derive from this, never the other way round.
     static let memoStyle = NSAttributedString.Key("foglio.style")
-    /// "title" o "heading". Vale quello del primo carattere del paragrafo.
+    /// "title" or "heading". The paragraph's first character decides.
     static let memoBlock = NSAttributedString.Key("foglio.block")
 }
 

@@ -1,11 +1,11 @@
 import Foundation
 
-/// Colore di evidenziazione.
+/// Highlight color.
 public enum Highlight: String, Codable, CaseIterable, Sendable {
     case yellow, green, blue, pink
 }
 
-/// Dimensione relativa del testo. `normal` segue la dimensione base dell'app.
+/// Relative text size. `normal` follows the app's base size.
 public enum TextSize: String, Codable, CaseIterable, Sendable {
     case small, normal, large, huge
 
@@ -25,7 +25,7 @@ public enum TextSize: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// Stile di un tratto di testo.
+/// Style of a run of text.
 public struct InlineStyle: Hashable, Codable, Sendable {
     public var bold = false
     public var italic = false
@@ -52,7 +52,7 @@ public struct InlineStyle: Hashable, Codable, Sendable {
         size = try c.decodeIfPresent(TextSize.self, forKey: .size) ?? .normal
     }
 
-    /// Scrive solo i valori diversi dal predefinito, così i file restano leggibili.
+    /// Writes only non-default values, so files stay readable.
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Key.self)
         if bold { try c.encode(true, forKey: .bold) }
@@ -80,7 +80,7 @@ public enum BlockKind: String, Codable, Sendable {
     public var isList: Bool { self == .bullet || self == .number || self == .todo }
 }
 
-/// Un paragrafo del memo. È l'unità su cui lavorano liste, attività ed editor.
+/// A paragraph of the memo. Lists, tasks and the editor all work on this unit.
 public struct Block: Hashable, Codable, Identifiable, Sendable {
     public static let maxIndent = 4
 
@@ -128,14 +128,14 @@ public struct Block: Hashable, Codable, Identifiable, Sendable {
     public var isOpenTask: Bool { kind == .todo && !done }
     public var isDoneTask: Bool { kind == .todo && done }
 
-    /// Cambia tipo ripulendo lo stato che non ha più senso nel nuovo tipo.
+    /// Changes the kind and clears state that no longer makes sense for it.
     public mutating func convert(to newKind: BlockKind) {
         kind = newKind
         if newKind != .todo { done = false; completedAt = nil }
         if !newKind.isList { indent = 0 }
     }
 
-    /// Divide i tratti a un offset UTF-16.
+    /// Splits the runs at a UTF-16 offset.
     public func split(at offset: Int) -> (head: [Run], tail: [Run]) {
         var head: [Run] = [], tail: [Run] = [], left = offset
         for run in runs {
@@ -152,9 +152,9 @@ public struct Block: Hashable, Codable, Identifiable, Sendable {
     }
 }
 
-/// Operazioni pure sul documento.
+/// Pure operations on the document.
 public enum BlockOps {
-    /// Applica un tipo ai blocchi; se lo hanno già tutti, torna a testo normale.
+    /// Applies a kind to the blocks; if they all have it already, returns to plain text.
     public static func toggle(_ kind: BlockKind, in blocks: [Block]) -> [Block] {
         let target: BlockKind = blocks.allSatisfy { $0.kind == kind } ? .body : kind
         return blocks.map { var b = $0; b.convert(to: target); return b }
@@ -169,8 +169,8 @@ public enum BlockOps {
         }
     }
 
-    /// Inserisce blocchi al posto della selezione che va da `start` (nel primo blocco) a `end` (nell'ultimo).
-    /// Restituisce il risultato e la posizione del cursore.
+    /// Inserts blocks in place of the selection from `start` (in the first block) to `end` (in the last).
+    /// Returns the result and the cursor position.
     public static func insert(_ pasted: [Block], into target: [Block], start: Int, end: Int)
         -> (blocks: [Block], caretBlock: Int, caretOffset: Int) {
         guard let first = target.first, let last = target.last, var head = pasted.first else {
@@ -180,11 +180,11 @@ public enum BlockOps {
         let after = last.split(at: end).tail
         var rest = Array(pasted.dropFirst())
 
-        // Righe semplici incollate in una lista diventano voci di quella lista.
+        // Plain lines pasted into a list become items of that list.
         if first.kind.isList, pasted.allSatisfy({ $0.kind == .body }) {
             rest = rest.map { var b = $0; b.kind = first.kind; b.indent = first.indent; return b }
         }
-        // Il primo blocco mantiene il proprio tipo solo se la riga di destinazione è vuota.
+        // The first block keeps its own kind only if the destination line is empty.
         if !before.isEmpty || first.kind != .body || (pasted.count == 1 && !after.isEmpty) {
             var merged = first
             merged.runs = before + head.runs
@@ -196,7 +196,7 @@ public enum BlockOps {
         return (result, result.count - 1, caret)
     }
 
-    /// Numero progressivo di una voce numerata.
+    /// Ordinal of a numbered item.
     public static func ordinal(of index: Int, in blocks: [Block]) -> Int {
         let level = blocks[index].indent
         var count = 1, i = index - 1
@@ -210,7 +210,7 @@ public enum BlockOps {
         return count
     }
 
-    /// Reinserisce le attività rimosse nella posizione originale, per quanto possibile.
+    /// Puts removed tasks back in their original position, as far as possible.
     public static func restore(_ tasks: [ArchivedTask], into blocks: [Block], keepDone: Bool) -> [Block] {
         var result = blocks
         let present = Set(blocks.map(\.id))
@@ -219,7 +219,7 @@ public enum BlockOps {
             if !keepDone { block.done = false; block.completedAt = nil }
             result.insert(block, at: min(task.index, result.count))
         }
-        // La riga vuota lasciata da un memo svuotato non serve più.
+        // The empty line left by a cleared memo is no longer needed.
         if blocks.count == 1, blocks[0].kind == .body, blocks[0].runs.isEmpty, result.count > 1 {
             result.removeAll { $0.id == blocks[0].id }
         }

@@ -3,7 +3,7 @@ import FoglioCore
 import Testing
 @testable import FoglioKit
 
-/// Eventi reali di mouse e tastiera, inviati alla finestra come fa AppKit.
+/// Real mouse and keyboard events, sent to the window the way AppKit does.
 @MainActor
 @Suite(.serialized) struct WindowTests {
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent("foglio-\(UUID())")
@@ -86,7 +86,7 @@ import Testing
     @Test func headerButtonsReceiveClicks() {
         let (store, _, c) = open([Block(.body, "x")])
         let h = c.window!.frame.height, w = c.window!.frame.width, id = c.memoID
-        c.model.isHovering = true; RunLoop.main.run(until: .now + 0.1)   // i pulsanti compaiono col mouse sopra
+        c.model.isHovering = true; RunLoop.main.run(until: .now + 0.1)   // buttons appear on hover
         click(c, NSPoint(x: w - 48, y: h - 19)); RunLoop.main.run(until: .now + 0.2)
         #expect(store.memo(id)!.window.floating && c.window!.level == .floating)
         click(c, NSPoint(x: 21, y: h - 19)); RunLoop.main.run(until: .now + 0.4)
@@ -135,5 +135,44 @@ import Testing
         for _ in 0..<30 where controller != nil || editor != nil { try await Task.sleep(for: .milliseconds(100)) }
         let released = controller == nil && editor == nil
         #expect(released, "controller \(controller == nil) editor \(editor == nil)")
+    }
+
+    @Test func changingLanguageKeepsTheEditor() {
+        let (store, manager, c) = open([Block(.todo, "one")])
+        let before = LanguageState.shared.current
+        defer { LanguageState.shared.change(to: before) }
+        c.model.editor.focus()
+        LanguageState.shared.change(to: before == .english ? .italian : .english)
+        manager.languageChanged()
+        RunLoop.main.run(until: .now + 0.1)
+        #expect(c.window!.firstResponder === c.model.editor.textView && c.model.editor.textView.window === c.window)
+        key(c, "!", 18)
+        c.model.editor.sync()
+        #expect(store.memo(c.memoID)!.tasks[0].text.contains("!"))
+    }
+
+    @Test func widgetTicksReachOpenAndClosedMemos() async throws {
+        let (store, manager, c) = open([Block(.title, "Open"), Block(.todo, "one"), Block(.todo, "two")])
+        let shown = store.memos[0]
+        let closed = store.create(color: .sky, blocks: [Block(.title, "Closed"), Block(.todo, "three")])
+        let inbox = WidgetInbox(root: root)
+        // A request left while the app was closed, then more while the app is listening.
+        try inbox.add(TaskRequest(memo: closed.id, task: closed.tasks[0].id, done: true))
+        store.watchWidget()
+        #expect(store.memo(closed.id)!.openTasks.isEmpty)
+        try inbox.add(TaskRequest(memo: shown.id, task: shown.tasks[1].id, done: true))
+        try inbox.add(TaskRequest(memo: UUID(), task: UUID(), done: true))
+        var choices = WidgetChoices()
+        choices[memo: .small] = closed.id
+        try choices.save(root: root)
+        for _ in 0..<40 where !inbox.pending().isEmpty || store.widgetChoices != choices { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(inbox.pending().isEmpty && store.widgetChoices == choices)
+        store.widgetChoices[tasks: .large] = .color(.sky)
+        #expect(WidgetChoices.load(root: root) == store.widgetChoices)
+        #expect(store.memo(shown.id)!.tasks.map(\.done) == [false, true])
+        let saved = try MemoStorage(root: root).loadAll().memos
+        #expect(saved.first { $0.id == shown.id }!.tasks.map(\.done) == [false, true])
+        #expect(saved.first { $0.id == closed.id }!.tasks[0].done)
+        withExtendedLifetime((manager, c)) {}
     }
 }

@@ -191,7 +191,7 @@ import Testing
 
     @Test func failedSaveIsReportedAndRetried() throws {
         let (store, _, v) = make([Block()])
-        try Data().write(to: root)               // un file al posto della cartella
+        try Data().write(to: root)               // a file in place of the folder
         type("x", v)
         #expect(!store.flush() && store.saveError != nil)
         try FileManager.default.removeItem(at: root)
@@ -223,7 +223,7 @@ import Testing
         let g = l.glyphIndexForCharacter(at: 3), font = v.theme.font(.todo, .init())
         let baseline = l.lineFragmentRect(forGlyphAt: g, effectiveRange: nil).minY + l.location(forGlyphAt: g).y
         #expect(abs(l.markerFrame(at: 2, marker: m).midY - (baseline - font.capHeight / 2)) < 0.6)
-        // Una voce vuota tiene la casella alla stessa altezza delle altre.
+        // An empty item keeps its checkbox at the same height as the others.
         let empty = DocumentCodec.marker(in: v.textStorage!, at: 7)!
         let a = l.lineFragmentRect(forGlyphAt: g, effectiveRange: nil), b = l.lineFragmentRect(forGlyphAt: l.glyphIndexForCharacter(at: 7), effectiveRange: nil)
         #expect(abs((l.markerFrame(at: 2, marker: m).midY - a.minY) - (l.markerFrame(at: 7, marker: empty).midY - b.minY)) < 0.6)

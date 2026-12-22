@@ -1,9 +1,9 @@
 import AppKit
 import FoglioCore
 
-/// Il segno a inizio riga (casella, punto o numero). È un carattere del testo, quindi
-/// Annulla, selezione e cancellazione funzionano da soli; il disegno è in `MemoLayoutManager`.
-/// Il valore è immutabile: per spuntare un'attività si sostituisce l'allegato.
+/// The marker at the start of a line (checkbox, bullet or number). It is a character of the text, so
+/// Undo, selection and deletion work by themselves; `MemoLayoutManager` draws it.
+/// The value is immutable: ticking a task replaces the attachment.
 final class MarkerAttachment: NSTextAttachment {
     let id: UUID
     let kind: BlockKind
@@ -24,7 +24,7 @@ final class MarkerAttachment: NSTextAttachment {
     }
 }
 
-/// Riserva lo spazio del segno con l'altezza di una riga normale.
+/// Reserves the marker's space with the height of a normal line.
 private final class MarkerCell: NSTextAttachmentCell {
     private static func font(_ container: NSTextContainer?, _ index: Int) -> NSFont {
         let storage = container?.layoutManager?.textStorage
@@ -42,7 +42,7 @@ private final class MarkerCell: NSTextAttachmentCell {
     override func draw(withFrame frame: NSRect, in view: NSView?) {}
 }
 
-/// Conversione tra il modello a blocchi e il testo dell'editor.
+/// Conversion between the block model and the editor's text.
 enum DocumentCodec {
     static let markerCharacter = "\u{FFFC}"
 
@@ -80,7 +80,7 @@ enum DocumentCodec {
         return raw.flatMap(BlockKind.init(rawValue:)) ?? .body
     }
 
-    /// Intervalli dei paragrafi, a capo incluso. Comprende l'ultima riga vuota.
+    /// Paragraph ranges, line break included. Covers the last empty line.
     static func paragraphs(of text: NSString, in range: NSRange) -> [NSRange] {
         var result: [NSRange] = []
         var p = text.paragraphRange(for: NSRange(location: min(range.location, text.length), length: 0))
@@ -88,7 +88,7 @@ enum DocumentCodec {
             result.append(p)
             let next = NSMaxRange(p)
             let endsWithBreak = p.length > 0 && isBreak(text.character(at: next - 1))
-            // Una selezione che finisce a inizio riga non include quella riga.
+            // A selection ending at the start of a line does not include that line.
             guard endsWithBreak, next < NSMaxRange(range) || (next == text.length && NSMaxRange(range) > next) else { break }
             p = text.paragraphRange(for: NSRange(location: next, length: 0))
         }
@@ -101,7 +101,7 @@ enum DocumentCodec {
 
     static func isBreak(_ c: unichar) -> Bool { c == 10 || c == 13 || c == 0x2029 }
 
-    /// Contenuto del paragrafo, senza segno iniziale né a capo.
+    /// Paragraph content, without the leading marker or the line break.
     static func content(of p: NSRange, in text: NSAttributedString) -> NSRange {
         var r = p
         if r.length > 0, isBreak((text.string as NSString).character(at: NSMaxRange(r) - 1)) { r.length -= 1 }
@@ -138,7 +138,7 @@ enum DocumentCodec {
         return runs
     }
 
-    /// Testo formattato proveniente da altre app: si tengono solo gli stili che il memo conosce.
+    /// Rich text from other apps: keep only the styles a memo knows.
     static func importRich(_ source: NSAttributedString) -> [Block] {
         let text = NSMutableAttributedString(attributedString: source)
         for (from, to) in [("\r\n", "\n"), ("\r", "\n"), ("\u{2029}", "\n"), (markerCharacter, "")] {
@@ -159,7 +159,7 @@ enum DocumentCodec {
         var blocks = parse(text)
         while blocks.count > 1, blocks.last?.runs.isEmpty == true { blocks.removeLast() }
         return blocks.map { block in
-            // AppKit scrive le liste come "\t•\tvoce".
+            // AppKit writes lists as "\t•\titem".
             let line = block.text
             let trimmed = line.replacingOccurrences(of: #"^\t([•◦⁃▪\-*]|\d+[.)]?)\t"#, with: "", options: .regularExpression)
             guard trimmed.utf16.count < line.utf16.count else { return block }

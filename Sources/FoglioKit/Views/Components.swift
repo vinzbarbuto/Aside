@@ -7,7 +7,7 @@ extension MemoColor {
     var accentColor: Color { Color(nsColor: accent) }
 }
 
-/// Materiale di sistema dietro il colore della carta.
+/// System material behind the paper color.
 struct Material: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .underWindowBackground
     func makeNSView(context: Context) -> NSVisualEffectView {
@@ -31,7 +31,7 @@ struct PaperBackground: View {
     }
 }
 
-/// Pulsante della barra: icona discreta, fondo solo al passaggio del mouse o quando è attivo.
+/// Toolbar button: a discreet icon, with a background only on hover or when active.
 struct ToolButtonStyle: ButtonStyle {
     var active = false
     var tint: Color = .accentColor
@@ -117,7 +117,7 @@ struct ColorPalette: View {
     }
 }
 
-/// Area che sposta la finestra; doppio clic la riduce a barra.
+/// Area that moves the window; double-click collapses it to a bar.
 struct WindowDragArea: NSViewRepresentable {
     var onDoubleClick: () -> Void
     final class DragView: NSView {
@@ -133,9 +133,31 @@ struct WindowDragArea: NSViewRepresentable {
 }
 
 func relativeDate(_ date: Date) -> String {
-    if Date().timeIntervalSince(date) < 60 { return "ora" }
+    if Date().timeIntervalSince(date) < 60 { return tr("now") }
     let f = RelativeDateTimeFormatter()
-    f.locale = Locale(identifier: "it")
+    f.locale = Localization.locale   // the language in use, not the region
     f.unitsStyle = .abbreviated
     return f.localizedString(for: date, relativeTo: .now)
+}
+
+/// Tells the views that the language changed.
+@MainActor
+final class LanguageState: ObservableObject {
+    static let shared = LanguageState()
+    @Published fileprivate(set) var current = Language.english
+
+    func change(to language: Language) {
+        Localization.use(language)
+        if current != language { current = language }
+    }
+}
+
+private struct FollowsLanguage: ViewModifier {
+    @ObservedObject private var state = LanguageState.shared
+    func body(content: Content) -> some View { content.id(state.current) }
+}
+
+extension View {
+    /// Rebuilds the view, and so its texts, when the language changes.
+    func followsLanguage() -> some View { modifier(FollowsLanguage()) }
 }

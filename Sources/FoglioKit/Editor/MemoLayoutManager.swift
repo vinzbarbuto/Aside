@@ -1,8 +1,8 @@
 import AppKit
 import FoglioCore
 
-/// Disegna caselle, punti, numeri e barratura, e comprime a zero le righe nascoste.
-/// Il testo resta sempre intero: nascondere le attività completate è solo una questione di layout.
+/// Draws checkboxes, bullets, numbers and strikethrough, and collapses hidden lines to zero.
+/// The text always stays whole: hiding completed tasks is purely a matter of layout.
 @MainActor
 final class MemoLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
     weak var editor: MemoTextView?
@@ -37,7 +37,7 @@ final class MemoLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
         }
     }
 
-    // MARK: Disegno
+    // MARK: Drawing
 
     private func eachParagraph(_ glyphs: NSRange, _ body: (_ paragraph: NSRange, _ glyphs: NSRange, _ marker: MarkerAttachment?) -> Void) {
         guard let storage = textStorage else { return }
@@ -80,7 +80,7 @@ final class MemoLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
         }
     }
 
-    /// La barratura avanza riga per riga, come un tratto di penna.
+    /// The strikethrough advances line by line, like a pen stroke.
     private func drawStrike(paragraph p: NSRange, visible: NSRange, progress: CGFloat, at origin: NSPoint) {
         guard let storage = textStorage else { return }
         let content = DocumentCodec.content(of: p, in: storage)
@@ -108,14 +108,14 @@ final class MemoLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
         }
     }
 
-    /// Posizione del segno rispetto al contenitore del testo.
+    /// Marker position relative to the text container.
     func markerFrame(at location: Int, marker: MarkerAttachment) -> NSRect {
         let glyph = glyphIndexForCharacter(at: location)
         let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
         let point = self.location(forGlyphAt: glyph)
         let font = textStorage?.attribute(.font, at: location, effectiveRange: nil) as? NSFont ?? .systemFont(ofSize: 14)
         let side = (font.pointSize * 1.15).rounded()
-        // `location` di un allegato è il suo bordo inferiore, cioè il fondo della riga: si risale alla linea di base.
+        // An attachment's `location` is its bottom edge, that is the bottom of the line: go back up to the baseline.
         let baseline = line.minY + point.y + font.descender
         return NSRect(x: line.minX + CGFloat(marker.indent) * EditorTheme.indentWidth + 0.5,
                       y: baseline - font.capHeight / 2 - side / 2, width: side, height: side)
@@ -159,7 +159,7 @@ final class MemoLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
         }
         guard progress > 0 else { return }
 
-        // Un leggero rimbalzo del riempimento, poi il segno di spunta si traccia.
+        // A slight bounce of the fill, then the tick is traced.
         let grow = min(progress / 0.6, 1)
         let overshoot = animating ? sin(progress * .pi) * 0.1 : 0
         let inset = box.width / 2 * (1 - grow) - box.width / 2 * overshoot

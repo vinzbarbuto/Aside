@@ -3,14 +3,24 @@ import Combine
 import FoglioCore
 import WidgetKit
 
-/// Unica fonte di verità per i memo. Ogni modifica passa da qui e viene salvata da sola.
+/// Single source of truth for memos. Every change goes through here and saves itself.
 @MainActor
 public final class MemoStore: ObservableObject {
     @Published public private(set) var memos: [Memo] = []
     @Published public private(set) var saveError: String?
+    /// What each widget size shows.
+    @Published var widgetChoices = WidgetChoices() {
+        didSet {
+            guard widgetChoices != oldValue, widgetChoices != WidgetChoices.load(root: storage.root) else { return }
+            do { try widgetChoices.save(root: storage.root) } catch { saveError = error.localizedDescription }
+            scheduleWidgets()
+        }
+    }
     public private(set) var loadIssues = MemoStorage.LoadResult()
 
     private let storage: MemoStorage
+    private let inbox: WidgetInbox
+    private var inboxWatch: DispatchSourceFileSystemObject?
     private var dirty: Set<UUID> = []
     private var saveTimer: Timer?
     private var widgetTimer: Timer?
@@ -21,6 +31,7 @@ public final class MemoStore: ObservableObject {
 
     public init(storage: MemoStorage = MemoStorage(root: MemoStorage.defaultRoot)) {
         self.storage = storage
+        inbox = WidgetInbox(root: storage.root)
     }
 
     public func load() throws {
@@ -32,15 +43,15 @@ public final class MemoStore: ObservableObject {
         }
     }
 
-    // MARK: Lettura
+    // MARK: Reading
 
     public func memo(_ id: UUID) -> Memo? { memos.first { $0.id == id } }
     var active: [Memo] { memos.filter { !$0.isTrashed } }
     var trashed: [Memo] { memos.filter(\.isTrashed).sorted { $0.deletedAt! > $1.deletedAt! } }
 
-    // MARK: Modifica
+    // MARK: Editing
 
-    /// `touch: false` per lo stato della finestra e altri cambiamenti che non riguardano il contenuto.
+    /// `touch: false` for window state and other changes that do not concern the content.
     func update(_ id: UUID, touch: Bool = true, _ change: (inout Memo) -> Void) {
         guard let i = memos.firstIndex(where: { $0.id == id }) else { return }
         var memo = memos[i]
@@ -74,7 +85,7 @@ public final class MemoStore: ObservableObject {
     func trash(_ id: UUID) {
         syncEditors()
         guard let memo = memo(id) else { return }
-        // Un memo mai usato non merita un posto nel cestino.
+        // A memo that was never used does not deserve a place in the trash.
         if memo.isEmpty && memo.archive.isEmpty { deleteForever(id); return }
         update(id, touch: false) { $0.deletedAt = .now; $0.window.isOpen = false }
     }
@@ -93,7 +104,7 @@ public final class MemoStore: ObservableObject {
 
     func emptyTrash() { trashed.forEach { deleteForever($0.id) } }
 
-    /// Sposta `id` subito prima (o dopo) di `target`.
+    /// Moves `id` right before (or after) `target`.
     func move(_ id: UUID, onto target: UUID) {
         guard id != target, let from = memos.firstIndex(where: { $0.id == id }),
               let to = memos.firstIndex(where: { $0.id == target }) else { return }
@@ -105,7 +116,7 @@ public final class MemoStore: ObservableObject {
         }
     }
 
-    /// Usato dal widget e dalla libreria. Se il memo è aperto passa dall'editor, così resta annullabile.
+    /// If the memo is open it goes through the editor, so it can be undone.
     func toggleTask(_ taskID: UUID, in memoID: UUID) {
         if let editor = editors[memoID]?.value {
             editor.toggleTask(taskID)
@@ -118,7 +129,38 @@ public final class MemoStore: ObservableObject {
         }
     }
 
-    // MARK: Salvataggio
+    // MARK: Ticks from the widget
+
+    /// Applies waiting requests, then new ones as they arrive.
+    func watchWidget() {
+        applyWidgetRequests()
+        try? inbox.prepare()
+        let fd = Darwin.open(inbox.folder.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        let watch = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: .write, queue: .main)
+        watch.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.applyWidgetRequests() } }
+        watch.setCancelHandler { close(fd) }
+        watch.resume()
+        inboxWatch = watch
+    }
+
+    func applyWidgetRequests() {
+        // The button in the widget changes the choices too.
+        let choices = WidgetChoices.load(root: storage.root)
+        if choices != widgetChoices { widgetChoices = choices }
+        let pending = inbox.pending()
+        guard !pending.isEmpty else { return }
+        syncEditors()
+        for (_, request) in pending {
+            guard let task = memo(request.memo)?.blocks.first(where: { $0.id == request.task }), task.done != request.done else { continue }
+            toggleTask(request.task, in: request.memo)
+            syncEditors()
+        }
+        // A request is deleted only once the memo is safe on disk. Repeating it has no effect.
+        if flush() { inbox.remove(pending.map(\.file)) }
+    }
+
+    // MARK: Saving
 
     func register(_ editor: EditorModel) { editors[editor.memoID] = WeakEditor(value: editor) }
 
@@ -127,7 +169,7 @@ public final class MemoStore: ObservableObject {
     private func schedule(_ id: UUID) {
         dirty.insert(id)
         guard saveTimer == nil else { return }
-        // Il timer non riparte a ogni tasto: anche scrivendo senza pause si salva almeno ogni 0,4 s.
+        // The timer does not restart at every key: even typing without pauses saves at least every 0.4 s.
         startSaveTimer(after: 0.4)
     }
 
@@ -140,7 +182,7 @@ public final class MemoStore: ObservableObject {
         saveTimer = timer
     }
 
-    /// Salva subito tutto, compreso ciò che è ancora solo nell'editor.
+    /// Saves everything now, including what is still only in the editor.
     @discardableResult
     public func flush() -> Bool {
         syncEditors()
@@ -158,11 +200,11 @@ public final class MemoStore: ObservableObject {
             do { try storage.save(memo); dirty.remove(id) } catch { failure = error.localizedDescription }
         }
         if saveError != failure { saveError = failure }
-        if failure != nil { startSaveTimer(after: 3) }   // riprova finché non riesce
+        if failure != nil { startSaveTimer(after: 3) }   // keep retrying until it works
         scheduleWidgets()
     }
 
-    private func scheduleWidgets() {
+    func scheduleWidgets() {
         guard Bundle.main.bundleURL.pathExtension == "app", widgetTimer == nil else { return }
         let timer = Timer(timeInterval: 1.5, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {

@@ -1,7 +1,7 @@
 import AppKit
 
-/// Avanzamento delle micro-animazioni dell'editor, per attività. Non tocca mai il testo:
-/// se un'animazione si interrompe, lo stato finale è comunque corretto.
+/// Progress of the editor's micro-animations, per task. It never touches the text:
+/// if an animation is interrupted, the final state is still correct.
 @MainActor
 final class TaskAnimator {
     enum Channel { case check, visibility, appear }
@@ -19,7 +19,7 @@ final class TaskAnimator {
     private var tracks: [Key: Track] = [:]
     private var link: CADisplayLink?
     private weak var view: NSView?
-    /// Riceve gli elementi la cui altezza è cambiata.
+    /// Receives the items whose height has changed.
     var onFrame: ((Set<UUID>) -> Void)?
 
     init(view: NSView) { self.view = view }

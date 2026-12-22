@@ -18,7 +18,7 @@ public enum Markdown {
     }
 
     private static func inline(_ run: Run) -> String {
-        // I marcatori non possono toccare spazi, quindi restano attaccati al testo.
+        // Markers cannot touch spaces, so they stay attached to the text.
         let core = run.text.trimmingCharacters(in: .whitespaces)
         guard !core.isEmpty, let range = run.text.range(of: core) else { return run.text }
         var s = core
@@ -29,7 +29,7 @@ public enum Markdown {
         return run.text[..<range.lowerBound] + s + run.text[range.upperBound...]
     }
 
-    /// Riconosce il prefisso di una riga ("- ", "1. ", "[ ] ", "# "…). Usato mentre si scrive e quando si incolla.
+    /// Recognizes a line prefix ("- ", "1. ", "[ ] ", "# "…). Used while typing and when pasting.
     public static func prefix(of line: String) -> (kind: BlockKind, done: Bool, length: Int)? {
         let patterns: [(String, BlockKind, Bool)] = [
             (#"^[-*•] \[ ?\] "#, .todo, false), (#"^[-*•] \[[xX]\] "#, .todo, true),
@@ -45,7 +45,7 @@ public enum Markdown {
         return nil
     }
 
-    /// Testo semplice in blocchi, riconoscendo liste e checklist.
+    /// Plain text to blocks, recognizing lists and checklists.
     public static func parse(_ text: String) -> [Block] {
         let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n").replacingOccurrences(of: "\u{2029}", with: "\n")
